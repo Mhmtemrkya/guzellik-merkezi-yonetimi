@@ -1002,7 +1002,8 @@ public sealed partial class TenantSignupService : ITenantSignupService
             Highlight: tenantCode,
             CardTitle: "HESAP BİLGİLERİ",
             Rows: [new("E-Posta", form.Email), new("Deneme", $"{TrialDays} gün ücretsiz")],
-            Notes: ["Güvenlik gereği şifre e-postayla gönderilmez.", $"Destek almak için kurum kodunuzu ({tenantCode}) belirtmeniz yeterlidir."]));
+            Notes: ["Güvenlik gereği şifre e-postayla gönderilmez.", $"Destek almak için kurum kodunuzu ({tenantCode}) belirtmeniz yeterlidir."],
+            AppLinks: true));
 
         await TrySendAsync(() => _messaging.SendEmailAsync(form.Email, $"BeautyAsist hesabınız hazır ({tenantCode})", body, ct), "hoş geldin e-postası");
     }

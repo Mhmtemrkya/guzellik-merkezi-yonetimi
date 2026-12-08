@@ -86,6 +86,22 @@ public sealed class VerificationEmailTemplateTests
     /// satır hiç basılmaz — kimlik doğrulama e-postasında 404'e giden bir link, linksizlikten
     /// daha kötüdür.
     /// </summary>
+    /// <summary>
+    /// Panel kullanıcısına giden kodda alt bantta panel girişi + uygulamalar sayfası bağlantısı (7 Ara 2026); salon
+    /// müşterisinin randevu kodunda (varsayılan) basılmaz.
+    /// </summary>
+    [Fact]
+    public void Uygulama_baglantilari_yalniz_istenince_basilir()
+    {
+        var panel = VerificationEmailTemplate.Build(Sample() with { AppLinks = true });
+        Assert.Contains("href=\"https://beautyasist.com/uygulamalar\"", panel, StringComparison.Ordinal);
+        Assert.Contains(">beautyasist.com/login</a>", panel, StringComparison.Ordinal);
+        Assert.Contains("iPhone, iPad, Android, Mac, Windows", panel, StringComparison.Ordinal);
+
+        var customer = VerificationEmailTemplate.Build(Sample());
+        Assert.DoesNotContain("beautyasist.com/uygulamalar", customer, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Baglanti_yoksa_satir_hic_basilmaz()
     {

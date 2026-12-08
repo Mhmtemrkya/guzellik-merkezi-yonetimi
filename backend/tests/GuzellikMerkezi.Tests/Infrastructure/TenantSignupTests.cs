@@ -1086,6 +1086,8 @@ public sealed class TenantSignupTests
         Assert.Contains("HESABINIZ AÇILDI", body);
         Assert.Contains("İLK GİRİŞ NASIL YAPILIR?", body);
         Assert.Contains("href=\"https://maydanozasist.com/giris/beauty\"", body);
+        // Salon sahibine panel girişi + uygulamalar sayfası bağlantısı (7 Ara 2026).
+        Assert.Contains("href=\"https://beautyasist.com/uygulamalar\"", body);
     }
 
     [Fact]

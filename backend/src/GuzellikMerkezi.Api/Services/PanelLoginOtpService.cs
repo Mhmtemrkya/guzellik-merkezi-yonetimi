@@ -264,7 +264,8 @@ public sealed class PanelLoginOtpService
             TenantName: await TenantNameAsync(user.TenantId, ct),
             VerificationLink: VerificationEmailTemplate.BuildLink("/login",
                 _config["App:PublicBaseUrl"], _config["Frontend:PublicBaseUrl"], _config["WhatsApp:PublicBaseUrl"]),
-            SecurityNote: "Bu girişi siz yapmadıysanız parolanızı hemen değiştirin."));
+            SecurityNote: "Bu girişi siz yapmadıysanız parolanızı hemen değiştirin.",
+            AppLinks: true));
 
         try
         {

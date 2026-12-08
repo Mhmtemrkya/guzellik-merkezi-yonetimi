@@ -23,6 +23,7 @@
 // Koordinatlar 1062 × 1555 px'lik tasarımdan piksel ölçülüp `px()` ile punto'ya çevrilir;
 // değiştirmeden önce `design/credentials/` altındaki kaynaklara bakın.
 import type { TDocumentDefinitions, Content } from 'pdfmake/interfaces'
+import { APP_DOWNLOAD_LINKS, appsPageUrl } from './appStoreLinks'
 
 /** Tasarım tuvali (px) ve sayfa ölçüsü (pt). */
 const DESIGN_W = 1062
@@ -214,6 +215,34 @@ export function buildCredentialsDoc(
     decoration: 'underline',
     width: px(420),
   }))
+
+  // ---- Uygulamalar (kullanıcı isteği 7 Ara 2026: giriş belgesinde web girişi + mağaza bağlantıları) -------
+  // Güvenlik kartı 1352 px'te biter, alt bant 1457 px'te başlar; Ba logosu 905 px'ten sonra banda taşar. Şerit:
+  // 97..860 px × 1366..1444 px. Bağlantılar tıklanır; QR, telefonla okutulunca bütün uygulamaların sayfasını açar.
+  const apps = appsPageUrl()
+  content.push(at(px(97), px(1370), {
+    text: 'UYGULAMAYI İNDİRİN',
+    fontSize: 10.5,
+    bold: true,
+    characterSpacing: 1.6,
+    color: INK,
+  }))
+  content.push(at(px(97), px(1398), {
+    text: APP_DOWNLOAD_LINKS.flatMap(({ label, href }, index) => [
+      ...(index > 0 ? [{ text: '   ·   ', color: INK_SOFT }] : []),
+      { text: label, link: href, decoration: 'underline', color: INK },
+    ]),
+    fontSize: 10,
+    width: px(640),
+  }))
+  content.push(at(px(97), px(1422), {
+    text: `${apps.replace(/^https?:\/\//, '')}  ·  iPhone, iPad, Android, Mac ve Windows`,
+    link: apps,
+    fontSize: 8.5,
+    color: INK_SOFT,
+    width: px(640),
+  }))
+  content.push(at(px(782), px(1366), { qr: apps, fit: px(78), foreground: INK }))
 
   // ---- Yetkiler (personel belgesi) — İKİNCİ SAYFADA -------------------------------------------
   // Tasarımda böyle bir alan yok; personel belgesinin taşıdığı bilgi de kaybolamaz. Zemin

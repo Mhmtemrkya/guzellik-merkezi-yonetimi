@@ -1,13 +1,14 @@
 import Image from 'next/image'
 import { ArrowDownToLine, ArrowUpRight } from 'lucide-react'
 import { windowsInstallerHref } from './windowsInstaller'
+import { APP_STORE_URL, MAC_APP_STORE_URL, PLAY_STORE_URL } from '@/lib/appStoreLinks'
 import styles from './AppLaunch.module.css'
 
 export const stores = [
   {
     platform: 'iPhone ve iPad',
     label: 'BeautyAsist’i App Store’dan indirin',
-    href: 'https://apps.apple.com/tr/app/beautyasist/id6788379960?l=tr',
+    href: APP_STORE_URL,
     image: '/landing/stores/app-store-tr.svg',
     width: 151,
     height: 40,
@@ -15,7 +16,7 @@ export const stores = [
   {
     platform: 'Android',
     label: 'BeautyAsist’i Google Play’den indirin',
-    href: 'https://play.google.com/store/apps/details?id=com.beautyasist.app',
+    href: PLAY_STORE_URL,
     image: '/landing/stores/google-play-tr.png',
     width: 146,
     height: 57,
@@ -23,7 +24,7 @@ export const stores = [
   {
     platform: 'Mac',
     label: 'BeautyAsist Desktop’ı Mac App Store’dan indirin',
-    href: 'https://apps.apple.com/tr/app/beautyasist-desktop/id6829016092?l=tr&mt=12',
+    href: MAC_APP_STORE_URL,
     image: '/landing/stores/mac-app-store-tr.svg',
     width: 188,
     height: 40,

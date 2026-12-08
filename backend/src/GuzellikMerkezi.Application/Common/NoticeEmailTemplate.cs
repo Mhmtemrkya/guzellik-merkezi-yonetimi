@@ -43,7 +43,8 @@ public sealed record NoticeEmailContent(
     IReadOnlyList<string>? Steps = null,
     string? ActionText = null,
     string? ActionUrl = null,
-    IReadOnlyList<string>? Notes = null);
+    IReadOnlyList<string>? Notes = null,
+    bool AppLinks = false);
 
 /// <summary>
 /// KODSUZ BİLDİRİM E-POSTASI ŞABLONU (kullanıcı isteği 18 Kas 2026: "yeni mailleri — ilk giriş vs — kod doğrulama
@@ -283,6 +284,7 @@ public static class NoticeEmailTemplate
       </tr></table>
     </td>
   </tr></table>
+  {{(content.AppLinks ? T.AppLinksFooter() : string.Empty)}}
   <div style="font-family:{{T.Sans}};font-size:11px;line-height:1.65;color:#C9D6E2;padding-top:12px">Beauty Asist, işletmenizi geleceğe taşıyan Maydanoz Yazılım teknolojisiyle yanınızda. Güzelliğin yönetimi artık daha akıllı.</div>
 </td></tr>
 </table>

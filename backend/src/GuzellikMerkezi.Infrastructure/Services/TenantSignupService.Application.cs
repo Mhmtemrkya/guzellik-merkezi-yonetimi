@@ -282,7 +282,8 @@ public sealed partial class TenantSignupService : IConnectorApplications
             Steps: ["Giriş sayfasını açın.", "“Şifremi unuttum” bağlantısına basın.", "E-postanıza gelen kodu girin.", "Kendi şifrenizi belirleyin."],
             ActionText: "Giriş sayfasını aç",
             ActionUrl: loginUrl,
-            Notes: ["Güvenlik gereği şifre e-postayla gönderilmez.", $"Destek almak için kurum kodunuzu ({tenantCode}) belirtmeniz yeterlidir."]));
+            Notes: ["Güvenlik gereği şifre e-postayla gönderilmez.", $"Destek almak için kurum kodunuzu ({tenantCode}) belirtmeniz yeterlidir."],
+            AppLinks: true));
 
         return await TrySendAsync(() => _messaging.SendEmailAsync(form.Email, $"BeautyAsist hesabınız açıldı ({tenantCode})", body, ct), "başvuru onayı e-postası");
     }

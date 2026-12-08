@@ -320,7 +320,8 @@ public sealed class PasswordResetService
             TenantName: await TenantNameAsync(user.TenantId, ct),
             VerificationLink: VerificationEmailTemplate.BuildLink("/login",
                 _config["App:PublicBaseUrl"], _config["Frontend:PublicBaseUrl"], _config["WhatsApp:PublicBaseUrl"]),
-            SecurityNote: "Bu isteği siz yapmadıysanız bu e-postayı yok sayın; parolanız değişmez."));
+            SecurityNote: "Bu isteği siz yapmadıysanız bu e-postayı yok sayın; parolanız değişmez.",
+            AppLinks: true));
 
         try
         {

@@ -75,6 +75,15 @@ public sealed class NoticeEmailTemplateTests
     }
 
     [Fact]
+    public void Uygulama_baglantilari_yalniz_istenince_basilir()
+    {
+        var owner = NoticeEmailTemplate.Build(Full() with { AppLinks = true });
+        Assert.Contains("href=\"https://beautyasist.com/uygulamalar\"", owner);
+        Assert.Contains("href=\"https://beautyasist.com/login\"", owner);
+        Assert.DoesNotContain("beautyasist.com/uygulamalar", NoticeEmailTemplate.Build(Full()));
+    }
+
+    [Fact]
     public void Bos_bolumler_hic_basilmaz()
     {
         var html = NoticeEmailTemplate.Build(new NoticeEmailContent("BAŞVURU SONUCU", "Önizleme", "Merhaba,", ["Tek paragraf."]));

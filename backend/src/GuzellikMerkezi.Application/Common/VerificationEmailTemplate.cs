@@ -24,7 +24,8 @@ public sealed record VerificationEmailContent(
     string OperationType,
     string? TenantName = null,
     string? VerificationLink = null,
-    string? SecurityNote = null);
+    string? SecurityNote = null,
+    bool AppLinks = false);
 
 /// <summary>
 /// BeautyAsist doğrulama kodu e-postasının TEK şablonu — kod e-postayla nereye gidiyorsa
@@ -76,6 +77,17 @@ public static class VerificationEmailTemplate
     internal const string FooterBg = "#001C35";
 
     internal const string Sans = "'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
+
+    // Panel girişi ve uygulamalar sayfası (kullanıcı isteği 7 Ara 2026: e-postalarda web girişi + mağaza bağlantıları).
+    internal const string PanelLoginUrl = "https://beautyasist.com/login";
+    internal const string AppsPageUrl = "https://beautyasist.com/uygulamalar";
+
+    /// <summary>
+    /// Alt bantta giriş ve uygulama bağlantıları — yalnız panel kullanıcısına giden e-postada (AppLinks). Salon müşterisinin
+    /// randevu kodunda basılmaz: panel girişi ve personel uygulaması müşteriye ait değildir.
+    /// </summary>
+    internal static string AppLinksFooter() =>
+        $"""<div style="font-family:{Sans};font-size:12px;line-height:1.6;color:#C9D6E2;padding-top:12px">Panel girişi: <a href="{PanelLoginUrl}" style="color:#FFFFFF;text-decoration:underline">beautyasist.com/login</a> &nbsp;·&nbsp; Uygulamalar: <a href="{AppsPageUrl}" style="color:#FFFFFF;text-decoration:underline">beautyasist.com/uygulamalar</a> <span style="color:#8FA4B8">(iPhone, iPad, Android, Mac, Windows)</span></div>""";
     internal const string Serif = "Georgia,'Times New Roman',Times,serif";
 
     private static readonly string[] Schemes = ["https://", "http://"];
@@ -383,6 +395,7 @@ public static class VerificationEmailTemplate
       </tr></table>
     </td>
   </tr></table>
+  {{(content.AppLinks ? AppLinksFooter() : string.Empty)}}
   <div style="font-family:{{Sans}};font-size:11px;line-height:1.65;color:#C9D6E2;padding-top:12px">Beauty Asist, işletmenizi geleceğe taşıyan Maydanoz Yazılım teknolojisiyle yanınızda. Güzelliğin yönetimi artık daha akıllı. Beauty Asist, Maydanoz Yazılım teknolojisiyle işletmenizin tüm süreçlerini tek bir çatı altında kolaylaştırmak ve daha hızlı ve daha akıllı yönetmeniz için geliştirildi.</div>
 </td></tr>
 </table>
