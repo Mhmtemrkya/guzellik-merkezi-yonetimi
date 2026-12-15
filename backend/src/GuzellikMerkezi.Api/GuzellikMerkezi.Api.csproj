@@ -20,6 +20,10 @@
          yüksek önem dereceli açık var (NU1903 / GHSA-v5pm-xwqc-g5wc). Aynı major içinde yamalı sürüme
          sabitleyip transitive referansı geçersiz kılıyoruz. -->
     <PackageReference Include="Microsoft.OpenApi" Version="2.13.0" />
+    <!-- GÜVENLİK: JWT kitaplığının transitive olarak getirdiği 10.0.2 sürümünde hizmet engelleme açığı var
+         (CVE-2026-128145 / GHSA-jhxf-6qff-p2jg). Yamalı sürüme sabitlenir. Açığın asıl kodu .NET çalışma
+         ortamındadır: sunucuda da 10.0.16 ya da üstü kurulu olmalı. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.7">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
