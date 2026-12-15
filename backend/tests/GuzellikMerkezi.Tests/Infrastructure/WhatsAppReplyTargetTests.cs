@@ -72,10 +72,13 @@ public sealed class WhatsAppReplyTargetTests
             Read("""{"from_user_id":"TR.1234567890123456","type":"text","text":{"body":"EVET"},"context":{"from_user_id":"TR.1234567890123456","id":"wamid.KENDI"}}"""));
     }
 
-    /// <summary>Gerçek yapıda mesaj kimliği: kapsam (telefon ya da kullanıcı kimliği) + mesaj anahtarı.</summary>
-    private static string Wamid(string scope, string token) => "wamid." + Convert.ToBase64String(
-        [0x1C, 0x18, (byte)scope.Length, .. Encoding.ASCII.GetBytes(scope), 0x15, 0x02, 0x00,
-         0x11, 0x18, (byte)token.Length, .. Encoding.ASCII.GetBytes(token), 0x00]);
+    /// <summary>
+    /// Gerçek yapıda mesaj kimliği: kapsam (telefon ya da kullanıcı kimliği) + mesaj anahtarı. Kapsam türü ve yön
+    /// baytları biçime göre değişir (gönderilen/telefon 0x02, 0x11; gelen/kullanıcı kimliği 0x14, 0x12).
+    /// </summary>
+    private static string Wamid(string scope, string token, byte scopeKind = 0x02, byte direction = 0x11) => "wamid." + Convert.ToBase64String(
+        [0x1C, 0x18, (byte)scope.Length, .. Encoding.ASCII.GetBytes(scope), 0x15, scopeKind, 0x00,
+         direction, 0x18, (byte)token.Length, .. Encoding.ASCII.GetBytes(token), 0x00]);
 
     /// <summary>Aynı mesajın telefon ve kullanıcı kimliği (BSUID) kapsamlı kimlikleri aynı anahtarı taşır.</summary>
     [Fact]
@@ -85,6 +88,7 @@ public sealed class WhatsAppReplyTargetTests
         Assert.Equal("wamid.HBgLMTY0NjcwNDM1OTUVAgARGBI1RjQyNUE3NEYxMzAzMzQ5MkEA", Wamid("16467043595", token)); // Meta belgesindeki örnek
         Assert.Equal(token, WhatsAppInboundContent.MessageToken(Wamid("905306480225", token)));
         Assert.Equal(token, WhatsAppInboundContent.MessageToken(Wamid("905306480225", token.ToLowerInvariant())));
+        Assert.Equal(token, WhatsAppInboundContent.MessageToken(Wamid("TR.1234567890123456", token, scopeKind: 0x14, direction: 0x12)));
         // Kullanıcı kimliğindeki uzun rakam dizisi anahtar sanılmaz.
         Assert.Equal(token, WhatsAppInboundContent.MessageToken(Wamid("TR.13491208655302741918", token)));
         Assert.Equal(new string('A', 32), WhatsAppInboundContent.MessageToken(Wamid("905306480225", new string('A', 32))));
@@ -362,7 +366,7 @@ public sealed class WhatsAppReplyTargetTests
         await AddReminderAsync(database, seed, seed.First, Wamid(CustomerPhone, TokenA), minutesAgo: 10);
         await AddReminderAsync(database, seed, seed.Second, Wamid(CustomerPhone, TokenB), minutesAgo: 5);
 
-        await DeliverAsync(database, ButtonEvent("wamid.IN-5", "Geleceğim", Wamid("TR.1234567890123456", TokenA)));
+        await DeliverAsync(database, ButtonEvent("wamid.IN-5", "Geleceğim", Wamid("TR.1234567890123456", TokenA, scopeKind: 0x14)));
 
         Assert.Equal(WhatsAppConfirmationStatus.Confirmed, await ConfirmationAsync(database, seed.First));
         Assert.NotEqual(WhatsAppConfirmationStatus.Confirmed, await ConfirmationAsync(database, seed.Second));

@@ -273,8 +273,10 @@ ayrılana kadar belirsiz kalır. Müşteri kendi mesajını alıntıladıysa da 
   belgelemez, bilgi Chatwoot'un canlı gözleminden (chatwoot/chatwoot#14953, #15107). Kimlik müşterinin telefonunu
   içerir: günlüğe yazılmaz.
 - **Chatwoot köprüsünün sınırı (yedek yol):** kurulu Chatwoot 4.16.2, yanıtlanan mesajı kendisi göndermediyse kimliği
-  siler; köprüden gelen düğme yanıtı son giden mesaja eşlenir. Canlı yol (Meta → BeautyAsist) etkilenmez. Yeni
-  Chatwoot sürümü kimliği korur (#16851).
+  siler; köprüden gelen düğme yanıtı son giden mesaja eşlenir. Yeni Chatwoot sürümü kimliği korur (#16851).
+  **Aynı numarada doğrudan yol (Meta → BeautyAsist) açıkken köprüyü AÇMAYIN:** doğrudan yolda elenen yanıt köprüden
+  kimliksiz olarak ikinci kez gelir ve son hatırlatmaya işlenir. 16 Ara 2026'da Chatwoot hesabında (19) tanımlı
+  webhook yok, köprü kapalı.
 - **Canlıda izleme:** günlükte "[WhatsApp] Yanıtlanan mesaj bu kurumun son mesajları arasında yok" satırı, kimliği
   bizde bulunmayan bir yanıt demektir (ortak numarada beklenir; kendi numarasında sık görülürse eşleşme incelenmeli).
 
