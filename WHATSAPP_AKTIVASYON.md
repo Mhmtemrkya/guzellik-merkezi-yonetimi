@@ -106,10 +106,13 @@ farklı parametre sayısıyla onaylanan şablon gönderimde hata verir.
 > ardışık boşluğu reddeder. Kod tarafında `TemplateParam` yardımcısı boşlukları teke indirip boş değerleri
 > yer tutucuyla dolduruyor — yine de şablon metnini buna göre kurun.
 
-⚠️ **Şablonda "Hızlı Yanıt (Quick Reply)" düğmesi KULLANMAYIN.** Webhook yalnızca `type == "text"` mesajlarını
-işliyor (`WhatsAppService.cs:829-830`); düğmeye basınca gelen `button` tipi yanıt **hiç işlenmez**, randevu
-onaylanmaz. Müşteriden "EVET / HAYIR / ERTELE" yazmasını isteyen düz metin şablonu kullanın
-(veya bkz. Eksik C).
+⚠️ **"Hızlı Yanıt (Quick Reply)" düğmeli şablon, düğme okuyan sürüm (`wa-dugme-yanitlari`, 16 Ara 2026) canlıya
+çıkmadan hiçbir salona BAĞLANMAZ.** Eski sürüm yalnız `type == "text"` okur; düğmeye basınca gelen yanıt sessizce
+atılır, randevu onaylanmaz. O sürüm canlıdayken (bkz. Eksik C):
+- Düğme etiketi kural motorunun kesin anladığı bir ifade olmalı: **Geleceğim** (onay), **Gelemeyeceğim** (iptal),
+  **Ertele** (erteleme), **Evet** / **Hayır**. Başka bir etiket "anlaşılamadı"ya düşer, yöneticiye bildirim gider.
+- Değişken sırası kodda sabittir: hatırlatma ve bekleme {{1}} ad, {{2}} tarih, {{3}} saat, {{4}} hizmet, {{5}} kurum.
+- Düz metin şablonu ("EVET / HAYIR / ERTELE yazın") da çalışmaya devam eder.
 
 ---
 
@@ -253,11 +256,32 @@ gider ve ilki `Queued` takılı kalırsa ikincisi "önceki denemenin sonucu bili
 Sonuç sessiz kayıp değil, sebebi yazan bir kayıttır; şablon başına ayrı anahtar gerekirse
 `DispatchAsync` çağrısındaki `templateName` şablon kimliğiyle zenginleştirilmeli.
 
-### 🟡 Eksik C — Quick Reply düğmeli yanıtlar işlenmiyor
+### 🟢 Eksik C — KODDA ÇÖZÜLDÜ (16 Ara 2026, dal `wa-dugme-yanitlari`; canlıya çıkmadı)
 
-Webhook yalnız `type == "text"` mesajlarını okuyor. Şablona "Evet/Hayır" düğmesi koyulursa müşteri yanıtı
-kaybolur. Ya şablonlarda düğme kullanılmaz (bölüm 3'teki uyarı), ya da webhook'a `button` / `interactive`
-tipi eklenir.
+Gelen mesajda `text`, şablon düğmesi `button` (`button.text`, yoksa `payload`) ve etkileşimli `interactive`
+(`button_reply` / `list_reply` başlığı) okunur (`WhatsAppInboundContent`). Görsel, ses, konum, tepki yanıt sayılmaz.
+
+Yanıtın hangi mesaja verildiği `context.id`'den bulunur (düğmeye basınca ya da mesaj kaydırılıp yanıtlanınca gelir).
+Kimlik VARSA yanıt yalnız o mesaja işlenir: bu kurumun, aynı telefona, son 3 günde attığı mesaj. Bulunamazsa "son
+giden mesaj" yedeğine DÜŞÜLMEZ. Böylece aynı numarayı paylaşan DoctorAsist'in ya da Chatwoot temsilcisinin
+mesajındaki "Gelemeyeceğim" düğmesi BeautyAsist randevusunu iptal edemez; paylaşımlı numarada böyle bir yanıt kayda
+bile girmez. Kimliksiz düz metin ("EVET") eskisi gibi son giden mesaja eşlenir; ortak numarada bu yanıt, numaralar
+ayrılana kadar belirsiz kalır. Müşteri kendi mesajını alıntıladıysa da düz metin sayılır.
+
+- **İki kimlik biçimi:** aynı mesajın kimliği telefon ya da kullanıcı kimliği (BSUID) kapsamlı gelebilir; metinler
+  farklı, içindeki mesaj anahtarı aynıdır. Birebir eşleşme yoksa anahtar karşılaştırılır (`MessageToken`). Meta bunu
+  belgelemez, bilgi Chatwoot'un canlı gözleminden (chatwoot/chatwoot#14953, #15107). Kimlik müşterinin telefonunu
+  içerir: günlüğe yazılmaz.
+- **Chatwoot köprüsünün sınırı (yedek yol):** kurulu Chatwoot 4.16.2, yanıtlanan mesajı kendisi göndermediyse kimliği
+  siler; köprüden gelen düğme yanıtı son giden mesaja eşlenir. Canlı yol (Meta → BeautyAsist) etkilenmez. Yeni
+  Chatwoot sürümü kimliği korur (#16851).
+- **Canlıda izleme:** günlükte "[WhatsApp] Yanıtlanan mesaj bu kurumun son mesajları arasında yok" satırı, kimliği
+  bizde bulunmayan bir yanıt demektir (ortak numarada beklenir; kendi numarasında sık görülürse eşleşme incelenmeli).
+
+Testler: `WhatsAppReplyTargetTests` (gerçek MySQL dahil).
+
+Canlıya çıktıktan sonra: `ba_randevu_hatirlatma` (Geleceğim / Gelemeyeceğim / Ertele) Meta onayına gönderilir,
+onaylanınca salonun hatırlatma şablon adı ona çevrilir.
 
 ---
 

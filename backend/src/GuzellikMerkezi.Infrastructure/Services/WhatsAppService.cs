@@ -1193,19 +1193,19 @@ public sealed class WhatsAppService : IWhatsAppService
 
                     foreach (var msg in messages.EnumerateArray())
                     {
-                        var type = msg.TryGetProperty("type", out var t) ? t.GetString() : null;
-                        if (type != "text") continue;
-                        var from = msg.TryGetProperty("from", out var f) ? f.GetString() : null;
-                        var text = msg.TryGetProperty("text", out var txt) && txt.TryGetProperty("body", out var b) ? b.GetString() : null;
-                        if (string.IsNullOrWhiteSpace(from) || text is null) continue;
+                        // Metin, şablon düğmesi ya da etkileşimli düğme/liste seçimi. Görsel, ses, konum gibi
+                        // mesajlar yanıt olarak okunmaz.
+                        var content = WhatsAppInboundContent.Read(msg);
+                        var from = msg.TryGetProperty("from", out var f) && f.ValueKind == JsonValueKind.String ? f.GetString() : null;
+                        if (string.IsNullOrWhiteSpace(from) || content is null) continue;
 
                         // Meta'nın mesaj kimliği (wamid) — mükerrer teslimi eleyen tek yetkili anahtar.
                         var wamid = msg.TryGetProperty("id", out var mid) ? mid.GetString() : null;
 
                         // Paylaşımlı numara (ör. aynı zamanda destek hattı): yalnız BeautyAsist mesajlarına verilen
                         // yanıtlar kurum kaydına girer; diğer konuşmalar Chatwoot'ta kalır.
-                        await ProcessInboundMessageAsync(tenantId, phoneNumberId!, wamid, from!, text, ct,
-                            repliesOnly: settings.RecordRepliesOnly);
+                        await ProcessInboundMessageAsync(tenantId, phoneNumberId!, wamid, from, content.Text, ct,
+                            repliesOnly: settings.RecordRepliesOnly, replyToProviderId: content.ReplyToProviderId);
                     }
                 }
             }
@@ -1259,7 +1259,8 @@ public sealed class WhatsAppService : IWhatsAppService
         // YALNIZ YANITLAR: Chatwoot gelen kutusu aynı zamanda canlı destek hattıdır. BeautyAsist'in yakın zamanda
         // mesaj göndermediği numaranın yazdıkları Chatwoot'ta kalır, kurumun mesaj kaydına YAZILMAZ.
         var outcome = await ProcessInboundMessageAsync(
-            settings.TenantId, settings.PhoneNumberId!, inbound.MessageId, inbound.FromPhone, inbound.Text, ct, repliesOnly: true);
+            settings.TenantId, settings.PhoneNumberId!, inbound.MessageId, inbound.FromPhone, inbound.Text, ct, repliesOnly: true,
+            replyToProviderId: inbound.ReplyToProviderId);
         switch (outcome)
         {
             case InboundOutcome.Recorded:
@@ -1397,9 +1398,19 @@ public sealed class WhatsAppService : IWhatsAppService
     /// biçim farkları için <see cref="PhonesMatch"/>); eşleşen TEK satır sonra yüklenir.
     /// </para>
     /// </summary>
-    private async Task<WhatsAppMessage?> FindReplyTargetAsync(Guid tenantId, string fromPhone, CancellationToken ct)
+    /// <param name="replyToProviderId">
+    /// Müşterinin yanıtladığı mesajın Meta kimliği (<c>context.id</c>; düğmeye basıldıysa ya da mesaj kaydırılıp
+    /// yanıtlandıysa gelir). VARSA YALNIZ O MESAJ (<see cref="FindRepliedMessageAsync"/>); bulunamazsa null.
+    /// "Son giden mesaj" yedeğine DÜŞÜLMEZ. Neden: aynı numarayı paylaşan başka bir Asist'in (DoctorAsist) ya da
+    /// Chatwoot temsilcisinin mesajına verilen "Gelemeyeceğim" düğmesi, bu kurumun aynı telefona attığı son hatırlatmaya
+    /// kayıp randevuyu iptal ederdi. Paylaşımlı numarada sonuç "yanıt değil" olur (satır yazılmaz, bildirim gitmez).
+    /// </param>
+    private async Task<WhatsAppMessage?> FindReplyTargetAsync(Guid tenantId, string fromPhone, string? replyToProviderId, CancellationToken ct)
     {
         var since = DateTime.UtcNow - ReplyMatchWindow;
+        if (WhatsAppInboundContent.ReplyTo(replyToProviderId) is { } providerId)
+            return await FindRepliedMessageAsync(tenantId, fromPhone, providerId, since, ct);
+
         var candidates = await _db.WhatsAppMessages.IgnoreQueryFilters().AsNoTracking()
             .Where(m => m.TenantId == tenantId && m.Direction == WhatsAppMessageDirection.Outbound && m.CreatedAtUtc >= since)
             .OrderByDescending(m => m.CreatedAtUtc)
@@ -1414,6 +1425,37 @@ public sealed class WhatsAppService : IWhatsAppService
         // kayıp randevuyu iptal etmemeli.
         var hit = mine.FirstOrDefault(c => c.TemplateName is null || !NonReplyTemplates.Contains(c.TemplateName)) ?? mine[0];
         return await _db.WhatsAppMessages.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(m => m.Id == hit.Id, ct);
+    }
+
+    /// <summary>
+    /// Müşterinin yanıtladığı mesaj: bu kurumun, bu telefona, pencere içinde attığı ve Meta kimliği
+    /// <paramref name="providerId"/> olan mesaj. Birebir eşleşme yoksa aynı mesajın öteki kimlik biçimi aranır
+    /// (<see cref="WhatsAppInboundContent.MessageToken"/>). Bulunamazsa null.
+    /// </summary>
+    private async Task<WhatsAppMessage?> FindRepliedMessageAsync(Guid tenantId, string fromPhone, string providerId, DateTime since, CancellationToken ct)
+    {
+        var sent = _db.WhatsAppMessages.IgnoreQueryFilters().AsNoTracking()
+            .Where(m => m.TenantId == tenantId && m.Direction == WhatsAppMessageDirection.Outbound && m.CreatedAtUtc >= since);
+
+        var exact = await sent.FirstOrDefaultAsync(m => m.ProviderMessageId == providerId, ct);
+        if (exact is not null) return PhonesMatch(exact.Phone, fromPhone) ? exact : null;
+
+        var token = WhatsAppInboundContent.MessageToken(providerId);
+        if (token is not null)
+        {
+            var candidates = await sent.Where(m => m.ProviderMessageId != null)
+                .Select(m => new { m.Id, m.Phone, m.ProviderMessageId })
+                .ToListAsync(ct);
+            var sameMessage = candidates.FirstOrDefault(c =>
+                WhatsAppInboundContent.MessageToken(c.ProviderMessageId) == token && PhonesMatch(c.Phone, fromPhone));
+            if (sameMessage is not null) return await sent.FirstOrDefaultAsync(m => m.Id == sameMessage.Id, ct);
+        }
+
+        // Kimliğin kendisi YAZILMAZ: içinde müşterinin telefonu var.
+        _logger.LogInformation(
+            "[WhatsApp] Yanıtlanan mesaj bu kurumun son mesajları arasında yok, yanıt işlenmedi ({TenantId}; kimlik çözüldü: {Decoded}).",
+            tenantId, token is not null);
+        return null;
     }
 
     /// <summary>Bu mesaj müşteriden yanıt BEKLİYOR mu: iki yönlü hatırlatma, KVKK isteği ya da bekleme teklifi.</summary>
@@ -1483,9 +1525,9 @@ public sealed class WhatsAppService : IWhatsAppService
     /// gelen kutusu canlı destek hattı da olabilir; başka kişilerin konuşması kurumun mesaj kaydına KARIŞMAZ).
     /// false = her gelen mesaj kaydedilir (kurumun kendi numarası; 24 saat penceresi bu kayda dayanır).
     /// </param>
-    private async Task<InboundOutcome> ProcessInboundMessageAsync(Guid tenantId, string providerChannelId, string? providerMessageId, string fromPhone, string text, CancellationToken ct, bool repliesOnly = false)
+    private async Task<InboundOutcome> ProcessInboundMessageAsync(Guid tenantId, string providerChannelId, string? providerMessageId, string fromPhone, string text, CancellationToken ct, bool repliesOnly = false, string? replyToProviderId = null)
     {
-        var match = await FindReplyTargetAsync(tenantId, fromPhone, ct);
+        var match = await FindReplyTargetAsync(tenantId, fromPhone, replyToProviderId, ct);
         if (match is null && repliesOnly) return InboundOutcome.NotAReply;
 
         var intent = WhatsAppReplyInterpreter.Interpret(text);

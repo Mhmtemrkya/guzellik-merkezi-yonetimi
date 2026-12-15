@@ -10,7 +10,13 @@ namespace GuzellikMerkezi.Infrastructure.Services;
 /// <param name="FromPhone">Müşterinin numarası, yalnız rakam (Meta'nın <c>from</c>/wa_id biçimi).</param>
 /// <param name="Text">Mesaj metni.</param>
 /// <param name="MessageId">Tekilleştirme anahtarı: Meta mesaj kimliği (wamid) ya da yoksa <c>cw:{chatwoot id}</c>.</param>
-public sealed record ChatwootInbound(int InboxId, string FromPhone, string Text, string MessageId);
+/// <param name="ReplyToProviderId">
+/// Müşterinin yanıtladığı mesajın Meta kimliği (<c>content_attributes.in_reply_to_external_id</c>). Yoksa null.
+/// DİKKAT: kurulu Chatwoot (4.16.2) yanıtlanan mesajı kendisi göndermediyse bu alanı SİLER (null); köprüde bizim
+/// hatırlatmamıza basılan düğme de böyle gelir ve son giden mesaja eşlenir. Yeni sürümler kimliği korur
+/// (chatwoot/chatwoot#16851). Meta'dan doğrudan gelen yolda kimlik hep vardır.
+/// </param>
+public sealed record ChatwootInbound(int InboxId, string FromPhone, string Text, string MessageId, string? ReplyToProviderId = null);
 
 /// <summary>
 /// Ayrıştırma sonucu: işlenecek yanıt ya da NEDEN yok sayıldığı. Neden yalnız yapısal bilgidir (olay adı,
@@ -133,7 +139,11 @@ public static class ChatwootWebhook
         var messageId = !string.IsNullOrWhiteSpace(sourceId) ? sourceId : Int(root, "id") is { } chatwootId ? $"cw:{chatwootId}" : null;
         if (messageId is null) return ChatwootParseResult.Ignore("mesaj kimliği yok");
 
-        return new ChatwootParseResult(new ChatwootInbound(inboxId.Value, digits, text, messageId), null, false);
+        // Düğme ve liste yanıtında "content" yalnız başlıktır; hangi mesaja verildiği buradadır.
+        var replyTo = root.TryGetProperty("content_attributes", out var attributes) && attributes.ValueKind == JsonValueKind.Object
+            ? WhatsAppInboundContent.ReplyTo(Str(attributes, "in_reply_to_external_id"))
+            : null;
+        return new ChatwootParseResult(new ChatwootInbound(inboxId.Value, digits, text, messageId, replyTo), null, false);
     }
 
     /// <summary>Günlüğe giden yapısal değer: denetim karakteri yok, en çok 40 karakter (log enjeksiyonu/şişmesi freni).</summary>

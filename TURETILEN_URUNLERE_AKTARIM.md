@@ -817,6 +817,7 @@ Bir paket aktarılınca bu tabloyu tarih ve commit ile güncelleyin.
 - **19 Kas 2026:** paket 19 (Maydanoz admin paneli Asist verisini okur: destek, kurum profili, veritabanı izleme, aylık değer).
 - **20 Kas 2026:** paket 20 (WhatsApp müşteri yanıtları Chatwoot webhook'undan; teslim durumu/kontör kararı açık).
 - **20 Kas 2026 (gece):** paket 21 (karar: olaylar önce BeautyAsist'e; Chatwoot'a ham iletim; paket 20 yedek yol oldu).
+- **16 Ara 2026:** paket 23 (düğmeli şablon yanıtları okunur; yanıt yalnız verildiği mesaja işlenir).
 - BeautyAsist'te yeni bir iş bitince buraya yeni bir paket olarak ekleyin. Her pakete kural, şema, dosyalar, testler,
   tuzaklar ve canlı notlarını yazın.
 
@@ -1303,6 +1304,30 @@ kullanır); 18 → 8 + 9 (ödeme yönlendirmesi ve Maydanoz Hesabım oturumu); 1
 - **Testler:** `WhatsAppReplyIntentTests` (niyet tablosu ~60 cümle, ayrıştırıcı 12, uçtan uca MySQL: sistem
   mesajı atlama, kampanyaya HAYIR, iptal/erteleme/öneri, anlaşılamayan yanıt, değerlendirme linki, KVKK ret ve
   mükerrer, Bildirimler'den bağlı hatırlatma).
+
+### Paket 23 — Düğmeli yanıtlar ve yanıtın kesin hedefi (16 Ara)
+
+- **Kullanıcının sözü:** "bunu beautyasist içinde yapmak lazım aslında, onda müşterinin yazdığı cevaba göre yapılıyor sadece,
+  böyle özel düğmeler yok".
+- **Kaynak:** DoctorAsist'te yazıldı (Faz 5b adım 2a), BeautyAsist'e aktarıldı. Sonraki Asist'ler buradan alır.
+- **Okunan mesajlar** (`WhatsAppInboundContent`, saf): `text`; şablon düğmesi `button` (`button.text`, yoksa `payload`);
+  etkileşimli `interactive` (`button_reply` / `list_reply` başlığı). Görsel, ses, konum, tepki, form yanıtı okunmaz. Önceden
+  yalnız `text` okunuyordu: düğmeye basan müşterinin yanıtı sessizce kayboluyordu.
+- **Yanıtın hedefi** (`FindReplyTargetAsync` → `FindRepliedMessageAsync`): Meta `context.id` gönderdiyse yanıt YALNIZ o mesaja
+  işlenir (aynı kurum, aynı telefon, son 3 gün). Bulunamazsa "son giden mesaj" yedeğine DÜŞÜLMEZ. Neden: aynı numarayı
+  paylaşan başka bir Asist'in ya da Chatwoot temsilcisinin mesajındaki "Gelemeyeceğim" düğmesi, bu kurumun son
+  hatırlatmasına kayıp randevuyu iptal ederdi. Kimliksiz düz metin eskisi gibi son giden mesaja eşlenir; müşteri kendi
+  mesajını alıntıladıysa (`context.from` = gönderen) da düz metin sayılır.
+- **İki kimlik biçimi:** aynı mesajın wamid'i telefon ya da kullanıcı kimliği (BSUID) kapsamlı gelebilir; metin farklı,
+  içindeki anahtar aynıdır. Önce birebir, yoksa anahtar (`MessageToken`). Meta belgelemez (chatwoot/chatwoot#14953, #15107).
+- **Chatwoot köprüsü (yedek yol):** düğme başlığı `content`, yanıtlanan mesaj `content_attributes.in_reply_to_external_id`. Kurulu
+  4.16.2, mesajı kendisi göndermediyse bu alanı siler → yanıt son giden mesaja eşlenir. Kendi numarasında Asist olayları
+  doğrudan Meta'dan almalı.
+- **Şema:** değişmedi, migration yok. Web ve mobil değişmedi.
+- **Testler:** `WhatsAppReplyTargetTests` (okuma, etiketler, iki kimlik biçimi; gerçek MySQL'de Meta ve Chatwoot yolu,
+  bilinmeyen kimlik, başka numara, kendi mesajını alıntılama, uzun kimlik, süresi geçmiş mesaj).
+- **Tuzaklar:** wamid müşterinin telefonunu içerir, günlüğe yazılmaz. Düğme etiketi kural motorunun kesin anladığı bir ifade olmalı (Geleceğim / Gelemeyeceğim / Ertele / Evet /
+  Hayır). Düğmeli şablon, bu sürüm canlıya çıkmadan hiçbir kuruma bağlanmaz. Meta gövdenin değişkenle bitmesine izin vermez.
 
 ### Ürüne göre değişenler (aktarmadan önce)
 
