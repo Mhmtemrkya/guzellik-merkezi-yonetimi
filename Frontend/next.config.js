@@ -21,8 +21,6 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
-  // Next 15+ moved this out of experimental.
-  serverExternalPackages: ['mongodb'],
   webpack(config, { dev }) {
     // exceljs → unzipper 0.12 (npm audit düzeltmesi için override): S3'ten açma yolu isteğe bağlı
     // '@aws-sdk/client-s3' paketini require eder. Paket kurulu değil, o yol hiç kullanılmıyor → boş modül.
