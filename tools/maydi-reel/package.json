@@ -16,5 +16,10 @@
   "scripts": {
     "studio": "remotion studio",
     "render:4k": "remotion render MaydiReel out/reel-4k.mp4"
+  },
+  "overrides": {
+    "semver": "7.8.6",
+    "ws": "8.23.0",
+    "zod": "4.6.7"
   }
 }
