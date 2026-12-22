@@ -119,6 +119,12 @@ public sealed record UpdateTenantProfileRequest(
     string? TaxOffice = null,
     string? Email = null);
 
+/// <summary>Denemeyi uzatma isteği (platform yöneticisi / Maydanoz paneli): eklenecek gün.</summary>
+public sealed record ExtendTenantTrialRequest(int Days);
+
+/// <summary>Uzatmadan sonra denemenin bitişi (UTC) ve kurumun durumu.</summary>
+public sealed record TenantTrialDto(DateTime TrialEndsAtUtc, string Status);
+
 /// <summary>PLATFORM YÖNETİCİSİNE ÖZEL tam güncelleme (abonelik alanları dâhil).</summary>
 public sealed record UpdateTenantRequest(
     string Name,

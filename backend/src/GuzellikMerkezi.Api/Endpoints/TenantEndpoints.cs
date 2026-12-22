@@ -32,6 +32,11 @@ public static class TenantEndpoints
             (await service.UpdateProfileAsync(id, request, ct)).ToHttpResult(http))
             .ValidatesRequest<UpdateTenantProfileRequest>();
 
+        // Denemeyi uzat (Maydanoz paneli de köprüden bunu kullanır): yalnız denemedeki ya da denemesi bitmiş kurum.
+        group.MapPut("/{id:guid}/trial", async (Guid id, ExtendTenantTrialRequest request, ITenantService service, HttpContext http, CancellationToken ct) =>
+            (await service.ExtendTrialAsync(id, request.Days, ct)).ToHttpResult(http))
+            .ValidatesRequest<ExtendTenantTrialRequest>();
+
         group.MapPut("/{id:guid}", async (Guid id, UpdateTenantRequest request, ITenantService service, HttpContext http, CancellationToken ct) =>
             (await service.UpdateAsync(id, request, ct)).ToHttpResult(http))
             .ValidatesRequest<UpdateTenantRequest>();

@@ -294,6 +294,8 @@ public sealed class PlatformBridgeTests
         Assert.False(PlatformBridgeMiddleware.IsAllowed("GET", "/invoices"));
         Assert.True(PlatformBridgeMiddleware.IsAllowed("GET", "/tenants/0b8f1c1e-1111-4222-8333-944455556666"));
         Assert.False(PlatformBridgeMiddleware.IsAllowed("PUT", "/tenants/0b8f1c1e-1111-4222-8333-944455556666"));
+        Assert.True(PlatformBridgeMiddleware.IsAllowed("PUT", "/tenants/0b8f1c1e-1111-4222-8333-944455556666/trial"));
+        Assert.False(PlatformBridgeMiddleware.IsAllowed("POST", "/tenants/0b8f1c1e-1111-4222-8333-944455556666/trial"));
         Assert.False(PlatformBridgeMiddleware.IsAllowed("DELETE", "/tenants/0b8f1c1e-1111-4222-8333-944455556666"));
         Assert.False(PlatformBridgeMiddleware.IsAllowed("GET", "/tenants/0b8f1c1e-1111-4222-8333-944455556666/access"));
         Assert.False(PlatformBridgeMiddleware.IsAllowed("POST", "/support"));

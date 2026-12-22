@@ -456,13 +456,53 @@ public sealed class Tenant : Entity
         return trimmed.Length <= max ? trimmed : trimmed[..max];
     }
 
-    public void ExtendTrial(int additionalDays)
+    /// <summary>Deneme tek seferde en çok bu kadar gün uzatılır.</summary>
+    public const int MaxTrialExtensionDays = 90;
+
+    /// <summary>Uzatılan deneme bugünden en çok bu kadar gün ileride bitebilir.</summary>
+    public const int MaxTrialAheadDays = 365;
+
+    /// <summary>
+    /// Denemesi uzatılamayacak kurumun sebebi; uzatılabiliyorsa <c>null</c>. Uzatılabilen iki durum: süren (ya da bitmiş
+    /// ama henüz askıya alınmamış) deneme ve denemesi bittiği için askıda olan kurum. Denemesi sürerken askıya alınmış
+    /// kurum ELLE kapatılmıştır; uzatma onu sessizce açmaz.
+    /// </summary>
+    public string? TrialExtensionProblem(DateTime nowUtc)
     {
-        if (additionalDays <= 0) throw new DomainException("Gün sayısı pozitif olmalı.");
-        var current = TrialEndsAtUtc ?? DateTime.UtcNow;
-        TrialEndsAtUtc = current.AddDays(additionalDays);
-        if (Status == TenantStatus.Suspended) Status = TenantStatus.Trial;
-        Touch();
+        if (Status == TenantStatus.Cancelled) return "Kurum kapatılmış; deneme süresi uzatılamaz.";
+        if (Status == TenantStatus.Active || SubscriptionEndsAtUtc > nowUtc)
+            return "Kurum aktif; denemede olmadığı için uzatılacak süre yok.";
+        if (TrialEndsAtUtc is not { } ends)
+        {
+            return Status == TenantStatus.Trial
+                ? "Deneme henüz başlamadı: salonun sahibi ilk kez giriş yapınca 14 gün başlar."
+                : "Kurum denemesi bittiği için askıda değil; deneme süresi uzatılamaz.";
+        }
+
+        return Status == TenantStatus.Suspended && ends > nowUtc
+            ? "Kurum denemesi sürerken elle askıya alınmış; önce askıyı kaldırın."
+            : null;
+    }
+
+    /// <summary>
+    /// Denemeyi uzatır. Süren denemede gün bitişe, BİTMİŞ denemede bugüne eklenir (eski bitişe eklenseydi 30 gün önce biten
+    /// deneme 14 gün uzatılınca yine bitmiş kalırdı). Denemesi bittiği için askıda olan kurum denemeye döner.
+    /// </summary>
+    public void ExtendTrial(int days, DateTime nowUtc)
+    {
+        if (days is < 1 or > MaxTrialExtensionDays)
+            throw new DomainException($"Deneme tek seferde 1–{MaxTrialExtensionDays} gün uzatılabilir.");
+        if (TrialExtensionProblem(nowUtc) is { } problem) throw new DomainException(problem);
+
+        var now = DateTime.SpecifyKind(nowUtc, DateTimeKind.Utc);
+        var from = TrialEndsAtUtc is { } ends && ends > now ? DateTime.SpecifyKind(ends, DateTimeKind.Utc) : now;
+        var until = from.AddDays(days);
+        if (until > now.AddDays(MaxTrialAheadDays))
+            throw new DomainException($"Deneme bugünden en çok {MaxTrialAheadDays} gün ileriye uzatılabilir.");
+
+        TrialEndsAtUtc = until;
+        Status = TenantStatus.Trial;
+        Touch(now);
     }
 
     /// <summary>Trial sürenin dolduğunu kontrol eder.</summary>

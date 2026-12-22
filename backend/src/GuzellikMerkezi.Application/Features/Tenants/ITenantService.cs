@@ -16,6 +16,8 @@ public interface ITenantService
     /// (bkz. <see cref="UpdateTenantProfileRequest"/>).
     /// </summary>
     Task<Result<TenantDto>> UpdateProfileAsync(Guid id, UpdateTenantProfileRequest request, CancellationToken cancellationToken = default);
+    /// <summary>Süren ya da bitmiş denemeyi uzatır; denemesi bittiği için askıda olan kurumu yeniden açar.</summary>
+    Task<Result<TenantTrialDto>> ExtendTrialAsync(Guid id, int days, CancellationToken cancellationToken = default);
     Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
     Task<Result> GrantAccessAsync(Guid tenantId, GrantTenantAccessRequest request, CancellationToken cancellationToken = default);
     /// <summary>Kurum yetkilisinin şifresini sıfırlar: yeni geçici şifre üretilir, ilk girişte değişim zorunlu olur, aktif oturumları düşer.</summary>

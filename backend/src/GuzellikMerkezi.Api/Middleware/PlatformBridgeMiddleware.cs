@@ -56,6 +56,8 @@ public sealed partial class PlatformBridgeMiddleware(RequestDelegate next, ILogg
         ("GET", Rule("^/tenants$")),
         ("GET", Rule($"^/tenants/{Id}$")),
         ("PUT", Rule($"^/tenants/{Id}/profile$")),
+        // Deneme uzatma (kullanıcı isteği 22 Ara 2026): paket ve dönem yine köprüden değişmez.
+        ("PUT", Rule($"^/tenants/{Id}/trial$")),
         ("GET", Rule("^/system/database$")),
         ("GET", Rule("^/system/database/schema$")),
         ("GET", Rule("^/assistant/stats$")),

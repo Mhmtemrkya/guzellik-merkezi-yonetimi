@@ -6,6 +6,7 @@ using GuzellikMerkezi.Application.Features.Customers;
 using GuzellikMerkezi.Application.Features.ServiceCatalog;
 using GuzellikMerkezi.Application.Features.Staff;
 using GuzellikMerkezi.Application.Features.Tenants;
+using GuzellikMerkezi.Domain.Entities;
 
 namespace GuzellikMerkezi.Application.Validation;
 
@@ -84,6 +85,15 @@ public sealed class UpdateTenantProfileRequestValidator : AbstractValidator<Upda
         RuleFor(x => x.Currency).MaximumLength(6).When(x => !string.IsNullOrWhiteSpace(x.Currency));
         RuleFor(x => x.MaxInstallments).InclusiveBetween(1, 36).When(x => x.MaxInstallments.HasValue);
         RuleFor(x => x.OverdueGraceDays).InclusiveBetween(0, 60).When(x => x.OverdueGraceDays.HasValue);
+    }
+}
+
+public sealed class ExtendTenantTrialRequestValidator : AbstractValidator<ExtendTenantTrialRequest>
+{
+    public ExtendTenantTrialRequestValidator()
+    {
+        RuleFor(x => x.Days).InclusiveBetween(1, Tenant.MaxTrialExtensionDays)
+            .WithMessage($"Deneme tek seferde 1–{Tenant.MaxTrialExtensionDays} gün uzatılabilir.");
     }
 }
 

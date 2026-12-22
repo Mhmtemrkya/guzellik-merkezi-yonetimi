@@ -357,6 +357,35 @@ public sealed class TenantService : ITenantService
         return Result<TenantDto>.Success(tenant.ToDto());
     }
 
+    /// <summary>
+    /// Denemeyi uzatır. Kurum satırı kilitlenir: süre dolumu taraması, silme süreci ya da ikinci bir uzatmayla yarışmaz.
+    /// </summary>
+    public async Task<Result<TenantTrialDto>> ExtendTrialAsync(Guid id, int days, CancellationToken cancellationToken = default)
+    {
+        await using var tx = _db.Database.IsRelational() ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
+        await RowLock.LockRowAsync(_db, "tenants", id, cancellationToken);
+        var tenant = await _db.Tenants.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (tenant is null) return Result<TenantTrialDto>.Failure(Error.NotFound("Kurum bulunamadı."));
+        if (tenant.IsDeletionPending)
+        {
+            return Result<TenantTrialDto>.Failure(Error.Conflict("Kurum silinmeyi bekliyor; deneme süresi uzatılamaz."));
+        }
+
+        var now = DateTime.UtcNow;
+        if (tenant.TrialExtensionProblem(now) is { } problem) return Result<TenantTrialDto>.Failure(Error.Conflict(problem));
+
+        var before = new { status = tenant.Status.ToString(), trialEndsAtUtc = tenant.TrialEndsAtUtc };
+        tenant.ExtendTrial(days, now);
+        await _db.SaveChangesAsync(cancellationToken);
+        if (tx is not null) await tx.CommitAsync(cancellationToken);
+
+        var result = new TenantTrialDto(tenant.TrialEndsAtUtc ?? now, tenant.Status.ToString());
+        await _audit.LogAsync(id, null, "ExtendTrial", "Tenant", id,
+            $"Deneme süresi {days} gün uzatıldı ({tenant.Code ?? "kodsuz"}); yeni bitiş {result.TrialEndsAtUtc:yyyy-MM-dd HH:mm} UTC.",
+            new { days, before, after = result }, cancellationToken);
+        return Result<TenantTrialDto>.Success(result);
+    }
+
     /// <summary>Profil + finans alanlarını uygular (iki güncelleme yolunun ortak gövdesi).</summary>
     private static void ApplyProfileAndFinance(
         Tenant tenant, string name, string? domain, string? ownerName, string? phone, string? taxNumber,
