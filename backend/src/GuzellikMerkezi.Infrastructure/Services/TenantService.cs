@@ -358,7 +358,7 @@ public sealed class TenantService : ITenantService
     }
 
     /// <summary>
-    /// Denemeyi uzatır. Kurum satırı kilitlenir: süre dolumu taraması, silme süreci ya da ikinci bir uzatmayla yarışmaz.
+    /// Denemeyi uzatır. Kurum satırı kilitlenir: aynı satırı kilitleyen işlemler (silme, ikinci bir uzatma) sıraya girer.
     /// </summary>
     public async Task<Result<TenantTrialDto>> ExtendTrialAsync(Guid id, int days, CancellationToken cancellationToken = default)
     {
@@ -378,6 +378,7 @@ public sealed class TenantService : ITenantService
         tenant.ExtendTrial(days, now);
         await _db.SaveChangesAsync(cancellationToken);
         if (tx is not null) await tx.CommitAsync(cancellationToken);
+        _features.InvalidateTenant(id); // durum değişti → özellik önbelleği tazelensin
 
         var result = new TenantTrialDto(tenant.TrialEndsAtUtc ?? now, tenant.Status.ToString());
         await _audit.LogAsync(id, null, "ExtendTrial", "Tenant", id,

@@ -1,4 +1,5 @@
 using GuzellikMerkezi.Application.Abstractions;
+using GuzellikMerkezi.Application.Features.Features;
 using GuzellikMerkezi.Application.Features.Tenants;
 using GuzellikMerkezi.Application.Validation;
 using GuzellikMerkezi.Domain.Exceptions;
@@ -98,8 +99,8 @@ public sealed class TenantTrialExtensionTests
     private static DbContextOptions<GuzellikDbContext> NewOptions() =>
         new DbContextOptionsBuilder<GuzellikDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
 
-    private static TenantService Service(GuzellikDbContext db, IAuditLogger? audit = null) =>
-        new(db, new PasswordHasher(), new AllowAllFeatureService(), audit ?? new NoopAuditLogger(), TestSearchIndex.Create());
+    private static TenantService Service(GuzellikDbContext db, IAuditLogger? audit = null, IFeatureService? features = null) =>
+        new(db, new PasswordHasher(), features ?? new AllowAllFeatureService(), audit ?? new NoopAuditLogger(), TestSearchIndex.Create());
 
     [Fact]
     public async Task Service_SavesTheNewEnd_AndWritesTheAuditRecord()
@@ -114,9 +115,10 @@ public sealed class TenantTrialExtensionTests
         }
 
         var audit = Substitute.For<IAuditLogger>();
+        var features = Substitute.For<IFeatureService>();
         await using (var db = new GuzellikDbContext(options))
         {
-            var result = await Service(db, audit).ExtendTrialAsync(tenant.Id, 14);
+            var result = await Service(db, audit, features).ExtendTrialAsync(tenant.Id, 14);
             Assert.True(result.IsSuccess);
             Assert.Equal("Trial", result.Value!.Status);
             Assert.InRange(result.Value.TrialEndsAtUtc, DateTime.UtcNow.AddDays(14).AddMinutes(-5), DateTime.UtcNow.AddDays(14));
@@ -124,6 +126,7 @@ public sealed class TenantTrialExtensionTests
 
         await using var read = new GuzellikDbContext(options);
         Assert.Equal(TenantStatus.Trial, (await read.Tenants.AsNoTracking().SingleAsync(x => x.Id == tenant.Id)).Status);
+        features.Received(1).InvalidateTenant(tenant.Id);
         await audit.Received(1).LogAsync(tenant.Id, null, "ExtendTrial", "Tenant", tenant.Id, Arg.Any<string?>(), Arg.Any<object?>(), Arg.Any<CancellationToken>());
     }
 

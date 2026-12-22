@@ -1399,7 +1399,8 @@ yönetim panelinden". BeautyAsist ve DoctorAsist'te aynı kod; SchoolAsist'te ke
   hep eski bitişe ekliyordu: 30 gün önce biten deneme 14 gün uzatılınca yine bitmiş kalıyordu. Bugünden en çok 365 gün ileri.
 - **Uzatılmaz:** aktif ya da ücretli dönemi süren, kapatılmış, elle askıya alınmış (bitişi ileride), silinmeyi bekleyen kurum;
   sahibi hiç girmediği için denemesi başlamamış kurum.
-- Kurum satırı kilitlenir (süre taraması ve ikinci uzatma ile yarışmaz), denetim kaydı `ExtendTrial`. Migration yok.
+- Kurum satırı kilitlenir (silme ve ikinci uzatma sıraya girer), özellik önbelleği tazelenir, denetim kaydı `ExtendTrial`.
+  Migration yok.
 - **Testler:** `TenantTrialExtensionTests` (gerçek MySQL'de iki eşzamanlı uzatma dahil), `PlatformBridgeTests`.
 
 ### Yeni Asist'te WhatsApp'ı açma sırası
