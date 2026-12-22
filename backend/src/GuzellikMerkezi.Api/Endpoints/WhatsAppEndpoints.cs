@@ -28,6 +28,21 @@ public static class WhatsAppEndpoints
             return tid == Guid.Empty ? EndpointHelpers.MissingTenant(http) : (await service.SaveSettingsAsync(tid, request, ct)).ToHttpResult(http);
         });
 
+        // Bildirimler › WhatsApp şablonları. Adların sahibi platformdur: kurum ad YAZAMAZ, yalnız sunucudaki sabit listeyi
+        // (Meta'da onaylı hazır şablonlar) boş mesajlara bağlatır. Bildirim yetkisi görür; bağlamak kurum genelinde bir
+        // ayar olduğu için yalnız kurum sahibi ya da platform yöneticisi (servis ayrıca denetler).
+        group.MapGet("/template-bindings", async (Guid? tenantId, ICurrentUser currentUser, IWhatsAppTemplateService templates, HttpContext http, CancellationToken ct) =>
+        {
+            var tid = EndpointHelpers.ResolveTenantId(currentUser, tenantId);
+            return tid == Guid.Empty ? EndpointHelpers.MissingTenant(http) : (await templates.GetBindingsAsync(tid, ct)).ToHttpResult(http);
+        });
+
+        group.MapPost("/template-bindings/ready", async (Guid? tenantId, ICurrentUser currentUser, IWhatsAppTemplateService templates, HttpContext http, CancellationToken ct) =>
+        {
+            var tid = EndpointHelpers.ResolveTenantId(currentUser, tenantId);
+            return tid == Guid.Empty ? EndpointHelpers.MissingTenant(http) : (await templates.BindReadyTemplatesAsync(tid, ct)).ToHttpResult(http);
+        }).RequireRateLimiting("whatsapp-templates");
+
         group.MapGet("/messages", async (Guid? appointmentId, Guid? tenantId, ICurrentUser currentUser, IWhatsAppService service, HttpContext http, CancellationToken ct) =>
         {
             var tid = EndpointHelpers.ResolveTenantId(currentUser, tenantId);

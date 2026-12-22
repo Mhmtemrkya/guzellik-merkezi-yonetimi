@@ -923,18 +923,8 @@ public sealed class WhatsAppService : IWhatsAppService
         if (settings is null || !settings.IsConnected || string.IsNullOrWhiteSpace(settings.PhoneNumberId))
             return SendContext.Offline;
 
-        // Token: önce kuruma özel override, yoksa platform sistem token'ı (tek Business Manager).
-        string? token = null;
-        if (!string.IsNullOrWhiteSpace(settings.AccessTokenEncrypted))
-            token = _encryption.Decrypt(settings.AccessTokenEncrypted);
-        else
-        {
-            var platform = await _db.PlatformIntegrationSettings.AsNoTracking().FirstOrDefaultAsync(ct);
-            if (platform is { WhatsAppEnabled: true } && !string.IsNullOrWhiteSpace(platform.WhatsAppAccessTokenEncrypted))
-                token = _encryption.Decrypt(platform.WhatsAppAccessTokenEncrypted);
-        }
-        if (string.IsNullOrWhiteSpace(token)) return SendContext.Offline;
-        return new SendContext(true, settings.PhoneNumberId, token!, settings);
+        var token = await WhatsAppAccessToken.ResolveAsync(_db, _encryption, settings, ct);
+        return token is null ? SendContext.Offline : new SendContext(true, settings.PhoneNumberId, token, settings);
     }
 
     /// <summary>

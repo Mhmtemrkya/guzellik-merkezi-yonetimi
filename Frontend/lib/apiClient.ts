@@ -1129,6 +1129,12 @@ export const adminApi = {
    */
   sendGiftCardSms: <T = unknown>(body: { giftCardId: string; phone: string | null }, tenantId?: string): Promise<T> =>
     apiRequest<T>('/api/admin/sms/gift-card', { method: 'POST', query: { tenantId }, body }),
+  /** Bildirimler › WhatsApp şablonları: her sistem mesajının bağlı Meta şablonu. */
+  whatsappTemplateBindings: <T = unknown>(tenantId?: string): Promise<T[]> =>
+    apiRequest<T[]>('/api/admin/whatsapp/template-bindings', { query: { tenantId } }),
+  /** Meta'da onaylı hazır şablonları boş mesajlara bağlar; bağlı şablona dokunmaz. */
+  bindReadyWhatsappTemplates: <T = unknown>(tenantId?: string): Promise<T[]> =>
+    apiRequest<T[]>('/api/admin/whatsapp/template-bindings/ready', { method: 'POST', query: { tenantId }, body: {} }),
   whatsappMessages: <T = unknown>(appointmentId?: string, tenantId?: string): Promise<T[]> =>
     apiRequest<T[]>('/api/admin/whatsapp/messages', { query: { appointmentId, tenantId } }),
   /** Mesaj kredisi cüzdanı (WhatsApp + SMS ortak): bakiye + aylık kullanım + satın alınabilir paketler. */

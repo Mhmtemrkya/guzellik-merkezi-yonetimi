@@ -1958,6 +1958,25 @@ export interface ApiSmsSendResult {
   error?: string | null
 }
 
+/** Bir sistem mesajının bağlı Meta şablonu (`/api/admin/whatsapp/template-bindings`). */
+export interface ApiWhatsAppTemplateBinding {
+  purpose: string
+  title: string
+  description: string
+  templateName: string | null
+  readyTemplateName: string
+}
+
+/** "Hazır şablonları ekle"nin tek mesajdaki sonucu (`/template-bindings/ready`). */
+export interface ApiReadyWhatsAppTemplateResult {
+  purpose: string
+  title: string
+  templateName: string
+  readyTemplateName: string
+  outcome: 'bound' | 'kept' | 'not_approved' | 'mismatch'
+  reason: string | null
+}
+
 export interface ApiWhatsAppConnection {
   tenantId: string
   tenantName: string

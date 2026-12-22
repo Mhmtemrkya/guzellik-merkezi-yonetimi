@@ -83,6 +83,9 @@ public static class RowLock
         // Platform faturası: "Ödendi" ödeme bekleyen şube talebini açar ve tüketir — iki yöneticinin eşzamanlı
         // işaretlemesi iki şube açmasın. Zincirin SONUNDA durur: bu yol başka satır kilidi almaz.
         "tenant_invoices",
+        // WhatsApp ayarı: "Hazır şablonları ekle" yalnız BOŞ şablon adlarını doldurur; "boş mu?" okuması ile yazma arasında
+        // platformun girdiği ad ezilmesin. Bu yol başka satır kilidi almaz; zincirin sonunda durur.
+        "whatsapp_settings",
     ];
 
     /// <summary>Tek bir satırı kilitler; satır yoksa false döner.</summary>

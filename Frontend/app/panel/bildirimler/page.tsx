@@ -11,6 +11,8 @@ import AnimatedNumber from '@/components/dashboard/AnimatedNumber'
 import AutomationStatusPanel from '@/components/dashboard/AutomationStatusPanel'
 import TemplateComposerDialog from '@/components/dashboard/notifications/TemplateComposerDialog'
 import SendMessageDialog from '@/components/dashboard/notifications/SendMessageDialog'
+import WhatsAppTemplatesPanel from '@/components/dashboard/notifications/WhatsAppTemplatesPanel'
+import { useAuth } from '@/components/dashboard/AuthContext'
 import { SUGGESTED_TEXTS, formatCredits, usesWhatsAppReminderFlow } from '@/components/dashboard/notifications/messageKit'
 import { useBranch } from '@/components/dashboard/BranchContext'
 import { useFeature } from '@/components/dashboard/FeatureContext'
@@ -127,6 +129,9 @@ function BildirimlerPageInner() {
   const canBulk = useFeature('notifications.bulk')
   const canTemplates = useFeature('notifications.templates')
   const canAutomation = useFeature('notifications.automation')
+  // Şablon bağlamak kurum genelinde bir ayar: sunucu da yalnız bu iki role izin verir.
+  const { user } = useAuth()
+  const canManageWhatsAppTemplates = user?.role === 'InstitutionOwner' || user?.role === 'PlatformAdmin'
   const allowedChannels = useMemo<NotificationChannelKey[]>(() => {
     const c: NotificationChannelKey[] = []
     if (canSms) c.push('Sms')
@@ -309,6 +314,8 @@ function BildirimlerPageInner() {
             </button>
           </div>
         )}
+
+        {canWhatsApp && <WhatsAppTemplatesPanel tenantId={tenantId} canManage={canManageWhatsAppTemplates} />}
 
         {/* HAZIR OTOMASYONLAR — tek tıkla kur ya da düzenleyerek ekle */}
         {canTemplates && (

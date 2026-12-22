@@ -194,7 +194,7 @@ function BindModal({ conn, onClose, onSaved }: { conn: ApiWhatsAppConnection; on
         <Field label="phone_number_id (Meta)" value={phoneNumberId} onChange={setPhoneNumberId} placeholder="örn. 123456789012345" mono />
         <div className="grid grid-cols-2 gap-3">
           <Field label="Görünen numara" value={displayPhoneNumber} onChange={setDisplayPhoneNumber} placeholder="+90 555 000 00 00" />
-          <Field label="WABA id" value={businessAccountId} onChange={setBusinessAccountId} placeholder="opsiyonel" mono />
+          <Field label="WABA id" value={businessAccountId} onChange={setBusinessAccountId} placeholder="hazır şablonlar için gerekli" mono />
         </div>
         <div>
           <label className="mb-1 block text-[10px] font-mono uppercase tracking-widest text-[#9a7d88]">Durum</label>

@@ -209,6 +209,11 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("assistant", http => RateLimitPartition.GetFixedWindowLimiter(
         http.User.FindFirst("sub")?.Value ?? http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? ClientIp(http),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // Hazır WhatsApp şablonları: her istek Meta'nın şablon listesini okur (hesap başına ortak Graph kotası). Kullanıcı
+    // başına dakikada 6; düğme yinelenebilir ama seri tıklama gönderimlerin kotasını yemesin.
+    options.AddPolicy("whatsapp-templates", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.User.FindFirst("sub")?.Value ?? http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? ClientIp(http),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 6, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     // SELF-SERVİS KURUM KAYDI: her istek e-posta/SMS gönderebiliyor, yani PARA harcıyor.
     // Kendi kovasında durur — müşteri girişiyle bütçe paylaşmaz. Servis tarafında ayrıca
     // e-posta bazlı fren var (aynı adrese 30 dakikada en çok 3 kayıt denemesi).

@@ -212,6 +212,7 @@ public static class DependencyInjection
         services.AddScoped<IConsentService, ConsentService>();
         services.AddScoped<IConsultationService, ConsultationService>();
         services.AddScoped<IWhatsAppService, WhatsAppService>();
+        services.AddScoped<Application.Features.WhatsApp.IWhatsAppTemplateService, WhatsAppTemplateService>();
         services.AddScoped<Application.Features.WhatsApp.IWhatsAppBillingService, WhatsAppBillingService>();
         // Dış gönderim HttpClient'ları Polly standart dayanıklılık boru hattıyla sarılır
         // (retry + timeout + circuit breaker + rate limiter) → tek deneme yerine geçici hatalara dayanıklı.
