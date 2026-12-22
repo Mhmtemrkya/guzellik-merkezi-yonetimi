@@ -13,9 +13,8 @@ interface Props {
   canManage: boolean
 }
 
-/** Son denemenin sonucu; başka kuruma geçilince gösterilmesin diye hangi kuruma ait olduğunu taşır. */
+/** Son denemenin sonucu. */
 interface Attempt {
-  tenantId?: string
   results: ApiReadyWhatsAppTemplateResult[]
   error: string
 }
@@ -23,6 +22,9 @@ interface Attempt {
 /**
  * BİLDİRİMLER › WHATSAPP ŞABLONLARI. Müşteri son 24 saatte yazmadıysa WhatsApp yalnız Meta'da onaylı şablonla mesaj iletir.
  * Buradaki düğme, BeautyAsist'in Meta'daki hazır şablonlarını boş mesajlara tek seferde bağlar; bağlı şablona dokunmaz.
+ *
+ * Çağıran `key` olarak kurumu vermelidir: istek sürerken kurum değişirse önceki kurumun geç gelen listesi ve sonucu yeni
+ * kurumda görünmesin (eski örnek kaldırılır, güncellemesi düşer).
  */
 export default function WhatsAppTemplatesPanel({ tenantId, canManage }: Props) {
   const { data, loading, error, reload } = useApiQuery(
@@ -33,7 +35,6 @@ export default function WhatsAppTemplatesPanel({ tenantId, canManage }: Props) {
   const [attempt, setAttempt] = useState<Attempt | null>(null)
 
   const bindings = data ?? []
-  const shown = attempt && attempt.tenantId === tenantId ? attempt : null
   const allBound = bindings.length > 0 && bindings.every((b) => b.templateName)
 
   const bindReady = async (): Promise<void> => {
@@ -42,10 +43,10 @@ export default function WhatsAppTemplatesPanel({ tenantId, canManage }: Props) {
     setAttempt(null)
     try {
       const results = await adminApi.bindReadyWhatsappTemplates<ApiReadyWhatsAppTemplateResult>(tenantId)
-      setAttempt({ tenantId, results, error: '' })
+      setAttempt({ results, error: '' })
       await reload()
     } catch (e) {
-      setAttempt({ tenantId, results: [], error: e instanceof Error ? e.message : 'Hazır şablonlar eklenemedi.' })
+      setAttempt({ results: [], error: e instanceof Error ? e.message : 'Hazır şablonlar eklenemedi.' })
     } finally {
       setBusy(false)
     }
@@ -73,12 +74,12 @@ export default function WhatsAppTemplatesPanel({ tenantId, canManage }: Props) {
       </div>
 
       {error && <p role="alert" className="mt-3 text-[12px] font-semibold text-rose-700">{error}</p>}
-      {shown?.error && <p role="alert" className="mt-3 text-[12px] font-semibold text-rose-700">{shown.error}</p>}
+      {attempt?.error && <p role="alert" className="mt-3 text-[12px] font-semibold text-rose-700">{attempt.error}</p>}
       {loading && !data && <p className="mt-3 text-[12px] text-[#74616A]">Şablonlar yükleniyor…</p>}
 
       <ul aria-live="polite" className="mt-3 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
         {bindings.map((b) => {
-          const result = shown?.results.find((r) => r.purpose === b.purpose)
+          const result = attempt?.results.find((r) => r.purpose === b.purpose)
           const outcome = result ? readyTemplateText(result) : null
           return (
             <li key={b.purpose} className="rounded-[14px] border border-[#EAD8DF] bg-[#F7F6F6] p-3">

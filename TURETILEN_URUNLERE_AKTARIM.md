@@ -1381,7 +1381,7 @@ kullanır); 18 → 8 + 9 (ödeme yönlendirmesi ve Maydanoz Hesabım oturumu); 1
   - Seçilmiş adın üstüne yazılmaz. Hazır ad zaten bağlıysa yine denetlenir; Meta'da yoksa söylenir, silinmez.
   - Bağlanma koşulu: onaylı, dili `tr`, UTILITY, `{{1}}`…`{{n}}` tam sayıda, başlıkta ve düğmede değişken yok. KVKK şablonunda
     belge başlığı ZORUNLU, ötekilerde yasak.
-  - Dil bütün şablonlar için tek alandır: bağlı ad varken değiştirilmez.
+  - Dil bütün şablonlar için tek alandır (adı kodda sabit ödeme ve kampanya şablonları dahil): düğme dili değiştirmez.
 - **Uçlar:** `GET /api/admin/whatsapp/template-bindings`, `POST …/template-bindings/ready` (kullanıcı başına dakikada 6).
 - **Ön koşul:** kurum bağlantısında **WABA id** dolu olmalı ve anahtarın `whatsapp_business_management` izni bulunmalı.
 - **Mobil:** gerekmez. Bağ sunucudadır; mobilden gönderilen mesaj da onu kullanır.

@@ -315,7 +315,7 @@ function BildirimlerPageInner() {
           </div>
         )}
 
-        {canWhatsApp && <WhatsAppTemplatesPanel tenantId={tenantId} canManage={canManageWhatsAppTemplates} />}
+        {canWhatsApp && <WhatsAppTemplatesPanel key={tenantId ?? 'own'} tenantId={tenantId} canManage={canManageWhatsAppTemplates} />}
 
         {/* HAZIR OTOMASYONLAR — tek tıkla kur ya da düzenleyerek ekle */}
         {canTemplates && (

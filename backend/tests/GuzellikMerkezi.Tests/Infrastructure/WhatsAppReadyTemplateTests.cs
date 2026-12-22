@@ -113,7 +113,7 @@ public sealed class WhatsAppReadyTemplateTests
     public async Task NewConnection_BindsAllReadyTemplates_AndRepeatIsHarmless()
     {
         var options = NewOptions();
-        var tenantId = await SeedAsync(options, s => s.UpdateTemplateBindings(null, null, "en"));
+        var tenantId = await SeedAsync(options);
         var other = await SeedAsync(options);
         var graph = Graph(AllReady());
 
@@ -219,16 +219,21 @@ public sealed class WhatsAppReadyTemplateTests
         Assert.Null((await ReadAsync(options, tenantId)).KvkkTemplateName);
     }
 
-    /// <summary>Dil bütün şablonlar için tek alan: bağlı ad başka dildeyken dil değiştirilmez, Türkçe hazır şablon da bağlanmaz.</summary>
-    [Fact]
-    public async Task OtherLanguageInUse_IsNotChanged_AndReadyTemplatesAreNotBound()
+    /// <summary>
+    /// Dil bütün şablonlar için tek alandır; ödeme ve kampanya gibi adı kodda sabit şablonlar da onu kullanır. Hiç ad bağlı
+    /// olmasa bile değiştirilmez: yoksa o mesajlar Meta'da bulunmayan bir dille gönderilir.
+    /// </summary>
+    [Theory]
+    [InlineData("custom_reminder", ReadyTemplateOutcomes.Kept)]
+    [InlineData(null, ReadyTemplateOutcomes.Mismatch)]
+    public async Task OtherLanguageInUse_IsNotChanged_AndReadyTemplatesAreNotBound(string? reminder, string expected)
     {
         var options = NewOptions();
-        var tenantId = await SeedAsync(options, s => s.UpdateTemplateBindings(null, "custom_reminder", "en"));
+        var tenantId = await SeedAsync(options, s => s.UpdateTemplateBindings(null, reminder, "en"));
 
         var result = await BindAsync(options, tenantId, Graph(AllReady()));
 
-        Assert.Equal(ReadyTemplateOutcomes.Kept, For(result, "reminder").Outcome);
+        Assert.Equal(expected, For(result, "reminder").Outcome);
         Assert.Equal(ReadyTemplateOutcomes.Mismatch, For(result, "kvkk").Outcome);
         var saved = await ReadAsync(options, tenantId);
         Assert.Equal(("en", null), (saved.TemplateLanguageCode, saved.KvkkTemplateName));

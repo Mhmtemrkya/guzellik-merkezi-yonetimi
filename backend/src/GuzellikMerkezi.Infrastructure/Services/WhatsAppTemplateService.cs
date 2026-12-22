@@ -97,15 +97,14 @@ public sealed partial class WhatsAppTemplateService : IWhatsAppTemplateService
         if (locked is null || !locked.IsConnected || locked.BusinessAccountId?.Trim() != account)
             return Fail(Error.Conflict("WhatsApp bağlantısı bu sırada değişti; yeniden deneyin."));
 
-        // Dil bütün şablonlar için TEK alandır. Hiç ad bağlı değilken hazır şablonların diline alınır; bağlı ad varken
-        // değiştirilmez (o şablon başka dilde onaylı olabilir), hazır şablonlar da bağlanmaz.
-        var anyBound = WhatsAppReadyTemplates.All.Any(r => !r.FixedInCode && !string.IsNullOrWhiteSpace(r.BoundName(locked)));
-        var language = anyBound ? locked.TemplateLanguageCode : WhatsAppReadyTemplates.Language;
+        // Dil bütün şablonlar için TEK alandır (adı kodda sabit ödeme, kampanya, doğum günü şablonları dahil) ve burada
+        // DEĞİŞTİRİLMEZ: varsayılan zaten Türkçedir, başka bir değer platformun bilinçli seçimidir.
+        var language = locked.TemplateLanguageCode;
 
         var added = new Dictionary<string, string>(StringComparer.Ordinal);
         var results = WhatsAppReadyTemplates.All.Select(ready => Evaluate(ready, ready.BoundName(locked), language, approved, added)).ToList();
 
-        if (added.Count > 0 || !string.Equals(language, locked.TemplateLanguageCode, StringComparison.Ordinal))
+        if (added.Count > 0)
         {
             locked.UpdateTemplateBindings(
                 added.GetValueOrDefault(WhatsAppReadyTemplates.Kvkk, locked.KvkkTemplateName ?? string.Empty),

@@ -14,11 +14,7 @@ namespace GuzellikMerkezi.Infrastructure.Services;
 /// <param name="BoundName">Kurumda bağlı şablon adı.</param>
 internal sealed record ReadyWhatsAppTemplate(
     string Purpose, string Title, string Description, string Name,
-    IReadOnlyList<string> Parameters, bool DocumentHeader, Func<WhatsAppSettings, string?> BoundName)
-{
-    /// <summary>Şablon adı kodda sabit: kaydedilecek ayar yoktur, yalnız Meta'daki durumu denetlenir.</summary>
-    public bool FixedInCode { get; init; }
-}
+    IReadOnlyList<string> Parameters, bool DocumentHeader, Func<WhatsAppSettings, string?> BoundName);
 
 /// <summary>Meta'daki onaylı şablonun gönderimle uyumunu belirleyen özeti.</summary>
 internal sealed record ApprovedMetaTemplate(
@@ -53,8 +49,9 @@ internal static partial class WhatsAppReadyTemplates
             "bekleme_onay", SlotParameters, false, s => s.WaitlistActivatedTemplateName),
         new(Rating, "Değerlendirme bağlantısı", "Tamamlanan randevudan sonra değerlendirme bağlantısını gönderir.",
             "degerlendirme", LinkParameters, false, s => s.RatingTemplateName),
+        // Adı kodda sabit: hep "bağlı" sayılır, kaydedilecek ayarı yoktur; yalnız Meta'daki durumu denetlenir.
         new(PaymentDue, "Ödeme hatırlatması", "Vadesi gelen taksidi hatırlatır.",
-            WhatsAppService.PaymentDueTemplateName, ["ad", "kurum"], false, _ => WhatsAppService.PaymentDueTemplateName) { FixedInCode = true },
+            WhatsAppService.PaymentDueTemplateName, ["ad", "kurum"], false, _ => WhatsAppService.PaymentDueTemplateName),
     ];
 
     [GeneratedRegex(@"\{\{\s*([^{}]*?)\s*\}\}", RegexOptions.CultureInvariant)]
