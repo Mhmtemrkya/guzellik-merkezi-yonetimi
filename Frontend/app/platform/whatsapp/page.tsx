@@ -127,6 +127,12 @@ function ConnectionsTab() {
   )
 }
 
+/** Alan açıldığından beri değiştiyse yeni değeri (boş = temizle), değişmediyse null (sunucudaki korunur). */
+function changedOrNull(value: string, initial: string | null | undefined): string | null {
+  const next = value.trim()
+  return next === (initial ?? '').trim() ? null : next
+}
+
 function BindModal({ conn, onClose, onSaved }: { conn: ApiWhatsAppConnection; onClose: () => void; onSaved: () => void }) {
   const [phoneNumberId, setPhoneNumberId] = useState(conn.phoneNumberId ?? '')
   const [businessAccountId, setBusinessAccountId] = useState(conn.businessAccountId ?? '')
@@ -162,13 +168,14 @@ function BindModal({ conn, onClose, onSaved }: { conn: ApiWhatsAppConnection; on
         connectionStatus,
         verifyToken: verifyToken.trim() || null,
         accessTokenOverride: accessTokenOverride.trim() || null,
-        // Şablon adları HER ZAMAN gönderilir: boş metin = temizle (null gönderilseydi sunucu korurdu).
-        kvkkTemplateName: kvkkTemplateName.trim(),
-        reminderTemplateName: reminderTemplateName.trim(),
-        waitlistOfferTemplateName: waitlistOfferTemplateName.trim(),
-        waitlistActivatedTemplateName: waitlistActivatedTemplateName.trim(),
-        ratingTemplateName: ratingTemplateName.trim(),
-        templateLanguageCode: templateLanguage.trim() || 'tr',
+        // Yalnız DEĞİŞEN şablon alanı gönderilir (boş metin = temizle, null = sunucudakini koru): bu liste açıkken kurum
+        // "Hazır şablonları ekle"yi kullandıysa, eski boş alanlar az önce bağlanan adları silmesin.
+        kvkkTemplateName: changedOrNull(kvkkTemplateName, conn.kvkkTemplateName),
+        reminderTemplateName: changedOrNull(reminderTemplateName, conn.reminderTemplateName),
+        waitlistOfferTemplateName: changedOrNull(waitlistOfferTemplateName, conn.waitlistOfferTemplateName),
+        waitlistActivatedTemplateName: changedOrNull(waitlistActivatedTemplateName, conn.waitlistActivatedTemplateName),
+        ratingTemplateName: changedOrNull(ratingTemplateName, conn.ratingTemplateName),
+        templateLanguageCode: changedOrNull(templateLanguage.trim() || 'tr', conn.templateLanguageCode || 'tr'),
         // HER ZAMAN gönderilir: 0 = bağı kaldır (null gönderilseydi sunucu mevcut bağı korurdu).
         chatwootInboxId: inboxText ? Number(inboxText) : 0,
         recordRepliesOnly,
