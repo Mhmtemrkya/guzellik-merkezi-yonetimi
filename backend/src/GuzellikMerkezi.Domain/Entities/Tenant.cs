@@ -464,8 +464,9 @@ public sealed class Tenant : Entity
 
     /// <summary>
     /// Denemesi uzatılamayacak kurumun sebebi; uzatılabiliyorsa <c>null</c>. Uzatılabilen iki durum: süren (ya da bitmiş
-    /// ama henüz askıya alınmamış) deneme ve denemesi bittiği için askıda olan kurum. Denemesi sürerken askıya alınmış
-    /// kurum ELLE kapatılmıştır; uzatma onu sessizce açmaz.
+    /// ama henüz askıya alınmamış) deneme ve deneme bitişi geçmişken askıda olan kurum. Denemesi sürerken askıya alınmış
+    /// kurum ELLE kapatılmıştır, reddedilir. Askının sebebi saklanmaz: denemesi bittikten SONRA elle askıya alınan kurum
+    /// kendiliğinden askıya düşenden ayırt edilemez; Maydanoz ekranı uzatmanın askıyı kaldıracağını bu yüzden açıkça yazar.
     /// </summary>
     public string? TrialExtensionProblem(DateTime nowUtc)
     {

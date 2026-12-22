@@ -1388,6 +1388,20 @@ kullanır); 18 → 8 + 9 (ödeme yönlendirmesi ve Maydanoz Hesabım oturumu); 1
 - **Ürüne göre değişen:** `WhatsAppReadyTemplates.All` (şablon adları; ortak hesapta ürün öneki, ör. `dta_`) ve metinler.
 - **Testler:** `WhatsAppReadyTemplateTests` (sahte Meta + gerçek MySQL kilidi), `lib/whatsappTemplates.test.ts`.
 
+### Paket 26 — Deneme süresini Maydanoz'dan uzatma (22 Ara)
+
+Kullanıcı isteği: "deneme süresi bitmiş kurumların deneme süresini artırabilmeliyiz, tüm Asist yazılımlarında, Maydanoz'un
+yönetim panelinden". BeautyAsist ve DoctorAsist'te aynı kod; SchoolAsist'te kendi yolu vardı (`admin/tenants/{id}/trial`).
+
+- **Uç:** `PUT /api/platform/tenants/{id}/trial` gövde `{ "days": 1-90 }` → `{ trialEndsAtUtc, status }`. Platform yöneticisi;
+  köprüde `PlatformBridgeMiddleware.Allowed`'a `("PUT", ^/tenants/{Id}/trial$)` eklenir (kapsam `platform.manage`).
+- **Kural `Tenant.ExtendTrial` / `TrialExtensionProblem`:** süren denemede gün bitişe, BİTMİŞ denemede bugüne eklenir. Eski kod
+  hep eski bitişe ekliyordu: 30 gün önce biten deneme 14 gün uzatılınca yine bitmiş kalıyordu. Bugünden en çok 365 gün ileri.
+- **Uzatılmaz:** aktif ya da ücretli dönemi süren, kapatılmış, elle askıya alınmış (bitişi ileride), silinmeyi bekleyen kurum;
+  sahibi hiç girmediği için denemesi başlamamış kurum.
+- Kurum satırı kilitlenir (süre taraması ve ikinci uzatma ile yarışmaz), denetim kaydı `ExtendTrial`. Migration yok.
+- **Testler:** `TenantTrialExtensionTests` (gerçek MySQL'de iki eşzamanlı uzatma dahil), `PlatformBridgeTests`.
+
 ### Yeni Asist'te WhatsApp'ı açma sırası
 
 1. Platform ayarı: App Secret (32 karakter), sistem kullanıcısı anahtarı, doğrulama belirteci. Değerleri kullanıcı girer.
