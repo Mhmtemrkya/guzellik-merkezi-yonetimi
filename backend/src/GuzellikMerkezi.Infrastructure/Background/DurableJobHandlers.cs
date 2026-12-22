@@ -33,7 +33,7 @@ public sealed class ChatwootRelayJobHandler : IDurableJobHandler
     {
         var job = JsonSerializer.Deserialize<Services.ChatwootRelayJob>(payloadJson)
                   ?? throw new InvalidOperationException("ChatwootRelay payload çözülemedi.");
-        await _relay.SendQueuedAsync(job.Body, job.Signature, ct);
+        await _relay.SendQueuedAsync(job.Body, job.Signature, job.Target, ct);
     }
 }
 

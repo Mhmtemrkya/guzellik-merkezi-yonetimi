@@ -47,12 +47,15 @@ public sealed class ChatwootRelayTests
         public List<(string Url, byte[] Body, string? Signature, string? MediaType)> Requests { get; } = [];
         public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
         public bool Fail { get; set; }
+        public string? FailHost { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var body = request.Content is null ? [] : await request.Content.ReadAsByteArrayAsync(cancellationToken);
             var signature = request.Headers.TryGetValues("X-Hub-Signature-256", out var values) ? values.Single() : null;
-            Requests.Add((request.RequestUri!.ToString(), body, signature, request.Content?.Headers.ContentType?.MediaType));
+            // Hedefler birlikte denenir: liste iki istekten aynı anda yazılabilir.
+            lock (Requests) Requests.Add((request.RequestUri!.ToString(), body, signature, request.Content?.Headers.ContentType?.MediaType));
+            if (FailHost is not null && request.RequestUri!.Host == FailHost) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
             if (Fail) throw new HttpRequestException("bağlantı reddedildi");
             return new HttpResponseMessage(Status);
         }
@@ -71,8 +74,15 @@ public sealed class ChatwootRelayTests
         return factory;
     }
 
-    private static ChatwootEventRelay Relay(GuzellikDbContext db, CapturingHandler handler, IDurableJobQueue? queue = null) =>
-        new(db, Factory(handler), queue ?? new DurableJobQueue(db, new NoopJobSignalPublisher()), NullLogger<ChatwootEventRelay>.Instance);
+    private static ChatwootEventRelay Relay(GuzellikDbContext db, CapturingHandler handler, IDurableJobQueue? queue = null, bool forward = false) =>
+        new(db, Factory(handler), queue ?? new DurableJobQueue(db, new NoopJobSignalPublisher()), NullLogger<ChatwootEventRelay>.Instance,
+            forward ? new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["WhatsApp:EventForwards:0:Url"] = ForwardUrl,
+                ["WhatsApp:EventForwards:0:PhoneNumberId"] = PhoneNumberId,
+            }).Build() : null);
+
+    private const string ForwardUrl = "https://93.184.216.35/api/proxy/api/whatsapp/webhook";
 
     private static WhatsAppService NewService(GuzellikDbContext db, IWhatsAppEventRelay? relay)
     {
@@ -251,6 +261,75 @@ public sealed class ChatwootRelayTests
         Assert.Empty(handler.Requests);
         Assert.Empty(await RelayJobsAsync(database));
         Assert.Single(await InboundAsync(database, seed.TenantId));
+    }
+
+    // ==================== 1b) ORTAK NUMARADAKİ ÖTEKİ ASİST ====================
+
+    /// <summary>
+    /// Ortak numaranın olayı DoctorAsist'e de aynı bayt ve imzayla gider; başka salonun numarasının olayı GİTMEZ.
+    /// Chatwoot iletimi kapalı olsa da öteki Asist olayını alır.
+    /// </summary>
+    [MySqlFact]
+    public async Task SharedNumberEvent_IsForwardedToOtherAsist_ButOtherNumbersAreNot()
+    {
+        await using var database = await MySqlTestDatabase.CreateAsync();
+        await SeedAsync(database, relayUrl: null);
+        var handler = new CapturingHandler();
+        var shared = MessageEvent("wamid.SHARED", "Geleceğim");
+        var other = MessageEvent("wamid.OTHER", "Merhaba", phoneNumberId: "999888777666555");
+
+        await using (var db = database.NewContext())
+        {
+            var service = NewService(db, Relay(db, handler, forward: true));
+            await service.HandleInboundAsync(shared, Sign(shared));
+            await service.HandleInboundAsync(other, Sign(other));
+        }
+
+        var sent = Assert.Single(handler.Requests);
+        Assert.Equal(ForwardUrl, sent.Url);
+        Assert.Equal(Encoding.UTF8.GetBytes(shared), sent.Body);
+        Assert.Equal(Sign(shared), sent.Signature);
+        Assert.Empty(await RelayJobsAsync(database));
+    }
+
+    /// <summary>Bir hedefin kesintisi ötekini etkilemez: yalnız ulaşılamayan hedef kuyruğa düşer, yeniden deneme yalnız ona gider.</summary>
+    [MySqlFact]
+    public async Task ForwardFailure_QueuesOnlyThatTarget()
+    {
+        await using var database = await MySqlTestDatabase.CreateAsync();
+        await SeedAsync(database);
+        var handler = new CapturingHandler { FailHost = "93.184.216.35" };
+        var payload = MessageEvent("wamid.HALF", "Ertele");
+
+        await using (var db = database.NewContext())
+            await NewService(db, Relay(db, handler, forward: true)).HandleInboundAsync(payload, Sign(payload));
+
+        Assert.Equal(2, handler.Requests.Count);
+        var job = Assert.Single(await RelayJobsAsync(database));
+        handler.Requests.Clear();
+        handler.FailHost = null;
+        await using (var db = database.NewContext())
+            await new ChatwootRelayJobHandler(Relay(db, handler, forward: true)).ExecuteAsync(job.PayloadJson, default);
+        Assert.Equal(ForwardUrl, Assert.Single(handler.Requests).Url);
+
+        // Adres ayardan kaldırıldıysa kuyruktaki olay eski adrese gönderilmez.
+        handler.Requests.Clear();
+        await using (var db = database.NewContext())
+            await new ChatwootRelayJobHandler(Relay(db, handler)).ExecuteAsync(job.PayloadJson, default);
+        Assert.Empty(handler.Requests);
+    }
+
+    /// <summary>Bu sürümden önce kuyruğa yazılmış iş (hedef alanı yok) Chatwoot'a gider.</summary>
+    [MySqlFact]
+    public async Task JobWithoutTarget_StillGoesToChatwoot()
+    {
+        await using var database = await MySqlTestDatabase.CreateAsync();
+        await SeedAsync(database);
+        var handler = new CapturingHandler();
+
+        await using var db = database.NewContext();
+        await new ChatwootRelayJobHandler(Relay(db, handler, forward: true)).ExecuteAsync("{\"Body\":\"{}\",\"Signature\":\"sha256=00\"}", default);
+        Assert.Equal(RelayUrl, Assert.Single(handler.Requests).Url);
     }
 
     // ==================== 2) DAYANIKLILIK ====================

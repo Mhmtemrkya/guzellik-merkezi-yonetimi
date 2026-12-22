@@ -466,6 +466,20 @@ Geçiş ve App Secret onay gerektirir (dış sistem ayarı); Meta'dan inceleme/o
   gider. Anlaşılamayan yanıt yöneticiye "kontrol bekliyor" bildirimi olarak düşer. Ayrıntı: TURETILEN_URUNLERE_AKTARIM.md
   paket 22.
 
+### 9.2c Ortak numarayı kullanan öteki Asist (DoctorAsist, 22 Ara 2026)
+
+Meta olayları tek adrese (BeautyAsist) gelir. DoctorAsist aynı numaradan mesaj attığı için hastanın "Geleceğim /
+Gelemeyeceğim / Ertele" ve KVKK yanıtları da buraya düşer. Sunucu ayarıyla (panelde yok; adres müşteri mesajı taşır)
+yalnız o numaranın olayları aynı bayt ve imzayla öteki Asist'e de iletilir. `backend.env`:
+
+    WhatsApp__EventForwards__0__Url=https://panel.doctorasist.com/api/proxy/api/whatsapp/webhook
+    WhatsApp__EventForwards__0__PhoneNumberId=1483540431508918
+
+- Önce DoctorAsist › Platform › Sistem Ayarları › WhatsApp'a aynı Meta uygulamasının **App Secret**'ı kaydedilir. Yoksa
+  DoctorAsist imzayı doğrulayamaz ve olayı işlemez (yine 200 döner, olay kaybolur).
+- Hedefler ayrı denenir; ulaşılamayan hedef kendi işiyle `whatsapp.chatwoot-relay` kuyruğuna düşer.
+- Kapatmak için iki satır silinir ve servis yeniden başlatılır; kuyruktaki eski işler gönderilmeden kapanır.
+
 ### 9.3 İzleme ve sınırlar
 
 - Doğrudan iletilemeyen olaylar `background_jobs` (`whatsapp.chatwoot-relay`) içinde bekler. 10 denemeden sonra

@@ -19,5 +19,5 @@ public interface IWhatsAppEventRelay
     Task RelayAsync(string payloadJson, string signatureHeader, CancellationToken cancellationToken = default);
 
     /// <summary>Kuyruktaki iletimi bir kez dener; başarısızsa istisna fırlatır (kuyruk yeniden dener).</summary>
-    Task SendQueuedAsync(string payloadJson, string signatureHeader, CancellationToken cancellationToken = default);
+    Task SendQueuedAsync(string payloadJson, string signatureHeader, string? target = null, CancellationToken cancellationToken = default);
 }
