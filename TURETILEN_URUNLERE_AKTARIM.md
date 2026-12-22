@@ -806,6 +806,9 @@ deposuna göredir.
 | 20 — WhatsApp yanıtları Chatwoot köprüsüyle (yedek yol) | Aktarılmadı (ürünün numarası Chatwoot'taysa gerekir) | — |
 | 21 — Olaylar önce Asist'e + Chatwoot'a ham iletim | Aktarılmadı (ürün Chatwoot kullanıyorsa asıl yol budur) | — |
 | 22 — Akıllı müşteri yanıtı + zaman önerisi + hemen hatırlat | Aktarılmadı (DentistAsist'te "hasta" metinleri) | — |
+| 23 — Düğmeli yanıtlar + yanıtın kesin hedefi | Aktarılmadı | DoctorAsist: var (kaynak) |
+| 24 — Ortak numara iletimi + KVKK kapısı + belge başlıklı şablon | Aktarılmadı | DoctorAsist: var, canlı (22 Ara, `d13d970`) |
+| 25 — Hazır WhatsApp şablonları tek tuşla | Aktarılmadı | DoctorAsist: var, tam sürüm (kaynak) |
 
 Bir paket aktarılınca bu tabloyu tarih ve commit ile güncelleyin.
 
@@ -818,6 +821,8 @@ Bir paket aktarılınca bu tabloyu tarih ve commit ile güncelleyin.
 - **20 Kas 2026:** paket 20 (WhatsApp müşteri yanıtları Chatwoot webhook'undan; teslim durumu/kontör kararı açık).
 - **20 Kas 2026 (gece):** paket 21 (karar: olaylar önce BeautyAsist'e; Chatwoot'a ham iletim; paket 20 yedek yol oldu).
 - **16 Ara 2026:** paket 23 (düğmeli şablon yanıtları okunur; yanıt yalnız verildiği mesaja işlenir).
+- **22 Ara 2026:** paket 24 (ortak numara iletimi, KVKK kapısı, belge başlıklı şablon), paket 25 (hazır şablonlar tek tuşla)
+  ve "Yeni Asist'te WhatsApp'ı açma sırası".
 - BeautyAsist'te yeni bir iş bitince buraya yeni bir paket olarak ekleyin. Her pakete kural, şema, dosyalar, testler,
   tuzaklar ve canlı notlarını yazın.
 
@@ -1328,6 +1333,69 @@ kullanır); 18 → 8 + 9 (ödeme yönlendirmesi ve Maydanoz Hesabım oturumu); 1
   bilinmeyen kimlik, başka numara, kendi mesajını alıntılama, uzun kimlik, süresi geçmiş mesaj).
 - **Tuzaklar:** wamid müşterinin telefonunu içerir, günlüğe yazılmaz. Düğme etiketi kural motorunun kesin anladığı bir ifade olmalı (Geleceğim / Gelemeyeceğim / Ertele / Evet /
   Hayır). Düğmeli şablon, bu sürüm canlıya çıkmadan hiçbir kuruma bağlanmaz. Meta gövdenin değişkenle bitmesine izin vermez.
+
+### Paket 24 — Ortak numara: olay iletimi, KVKK kapısı, belge başlıklı şablon (22 Ara)
+
+- **Kullanıcının sözü:** "KVKK metni gönderme kısmı olmalı, bunu yapmazsa hiçbir WhatsApp mesaj gönderme özelliği
+  kullanılmamalı, bu çok önemli." Canlı denemede müşteri ONAYLIYORUM yazdı ve onay kaydedildi.
+- **Nerede yazıldı:** olay iletimi BeautyAsist `1f530eb`; KVKK kapısı ve PDF DoctorAsist `9938543`, `637f1c0`, `8d560d5`,
+  `d13d970`. Yeni Asist kapıyı DoctorAsist'ten alır.
+- **Olay iletimi:** Meta bir numaranın olaylarını TEK adrese yollar. Numarayı paylaşan ikinci Asist'e birincil Asist iletir:
+  aynı bayt, aynı `X-Hub-Signature-256`, yalnız o numara. Ayar sunucudadır (`WhatsApp__EventForwards__N__Url`,
+  `__PhoneNumberId`; WHATSAPP_AKTIVASYON §9.2c). Alan taraf imzayı aynı App Secret ile doğrular.
+- **KVKK kapısı (DoctorAsist):** onayı olmayan hastaya WhatsApp mesajı GİTMEZ. İki istisna: KVKK isteğinin kendisi ve hastanın
+  yanıtına verilen doğrudan karşılık. Kapı gönderimin tek geçtiği yerdedir; ekranlar yalnız sebebi gösterir.
+  **BeautyAsist'te bu kapı YOK (22 Ara):** KVKK isteği gönderilir ve yanıt kaydedilir, ama onayı olmayan müşteriye öteki WhatsApp
+  mesajları da gider. BeautyAsist'e taşınması kullanıcı kararı bekliyor.
+- **KVKK isteği:** 24 saat penceresi açıksa serbest metin + Onaylıyorum / Onaylamıyorum düğmeleri; kapalıysa onaylı şablon.
+  `kvkk_consent` BELGE BAŞLIKLIDIR: PDF eklenmezse Meta reddeder. PDF'in metni, onayı istenen metinle aynı olmalı
+  (DoctorAsist özet karşılaştırır; uymuyorsa göndermez).
+- **Sebep kodu:** gönderim uçları sebebi (şablon yok, belge, pencere, onay yok) makine koduyla döndürür. Kodu düşüren bir uç,
+  ekranda "WhatsApp kurulumu tamamlanmamış" gibi yanlış bir sebep gösterdi.
+- **Tuzaklar:**
+  - **App Secret yanlışsa hiçbir şey hata vermez:** Asist imzasız olaya da 200 döner, Meta yeniden göndermez, yanıt kaybolur;
+    müşteri yeniden yazmalı. Günlükte "imza doğrulaması başarısız". Doğru değer 32 karakterdir (0-9, a-f). Meta › Uygulama ›
+    Ayarlar › Temel'den "Göster" ile alınır; **"Sıfırla"ya BASILMAZ**, öteki bütün Asist'ler ve Chatwoot durur.
+  - Kaydedilen değerin uzunluğu çözmeden denetlenir (32 çıkmalı):
+    `SELECT length(from_base64(substring_index(WhatsAppAppSecretEncrypted,char(58),-1)))-28 FROM platform_integration_settings;`
+  - Aynı olay iki kez gelirse benzersiz indeks eler; günlükteki "Duplicate entry" satırı beklenendir.
+  - PDF'in geçici hatası kalıcı ret sayılmaz (yeniden denenir); Meta'ya yükleme hatası "şablon reddedildi" diye yazılmaz.
+- **Şema:** DoctorAsist klinik migration `0172`. BeautyAsist'te migration yok.
+- **Doğrulandı (canlı, 22 Ara):** PDF'li KVKK isteği, ONAYLIYORUM → onaylı. **Denenmedi:** Geleceğim / Gelemeyeceğim / Ertele
+  düğmelerinin gerçek telefonla iletilmesi.
+
+### Paket 25 — Hazır WhatsApp şablonları tek tuşla (22 Ara)
+
+- **Kullanıcının sözü:** "DoctorAsist'te otomatik şablon oluşturma çok güzel oldu, BeautyAsist'te de bunu yap."
+- **Ne yapar:** Bildirimler › WhatsApp şablonları altı sistem mesajının bağlı şablonunu gösterir. "Hazır şablonları ekle" boş
+  olanlara Meta'daki hazır şablonu bağlar. Hepsi bağlıysa düğme "Şablonları denetle" olur: şablon Meta'da hâlâ onaylı mı söyler.
+  Meta'da şablon OLUŞTURMAZ; şablonlar WhatsApp hesabında önceden onaylanmış olmalıdır.
+- **İki sürüm var, ürüne uygun olanı alın:**
+  - **BeautyAsist (sade):** değişken sırası kodda sabit. Şablonun bu sıraya uyduğu denetlenir, eşleme saklanmaz, migration yok.
+    `WhatsAppReadyTemplates` (liste + kurallar), `WhatsAppTemplateService` (Meta listesi + bağlama).
+  - **DoctorAsist (tam):** her `{{n}}` bir değişkene eşlenir, kurum istediği onaylı şablonu seçer; eşleme
+    `TemplateMappingsJson`'da (migration). `WhatsAppTemplateCatalog` + `WhatsAppTemplateService` + `MetaTemplateMapper`.
+    Şablonların değişken sırası ürüne göre değişecekse bu gerekir.
+- **Kurallar:**
+  - Adların sahibi platformdur: kurum ad yazamaz, yalnız sunucudaki sabit listeyi bağlatır. Kurum sahibi ve platform yöneticisi.
+  - Seçilmiş adın üstüne yazılmaz. Hazır ad zaten bağlıysa yine denetlenir; Meta'da yoksa söylenir, silinmez.
+  - Bağlanma koşulu: onaylı, dili `tr`, UTILITY, `{{1}}`…`{{n}}` tam sayıda, başlıkta ve düğmede değişken yok. KVKK şablonunda
+    belge başlığı ZORUNLU, ötekilerde yasak.
+  - Dil bütün şablonlar için tek alandır: bağlı ad varken değiştirilmez.
+- **Uçlar:** `GET /api/admin/whatsapp/template-bindings`, `POST …/template-bindings/ready` (kullanıcı başına dakikada 6).
+- **Ön koşul:** kurum bağlantısında **WABA id** dolu olmalı ve anahtarın `whatsapp_business_management` izni bulunmalı.
+- **Mobil:** gerekmez. Bağ sunucudadır; mobilden gönderilen mesaj da onu kullanır.
+- **Ürüne göre değişen:** `WhatsAppReadyTemplates.All` (şablon adları; ortak hesapta ürün öneki, ör. `dta_`) ve metinler.
+- **Testler:** `WhatsAppReadyTemplateTests` (sahte Meta + gerçek MySQL kilidi), `lib/whatsappTemplates.test.ts`.
+
+### Yeni Asist'te WhatsApp'ı açma sırası
+
+1. Platform ayarı: App Secret (32 karakter), sistem kullanıcısı anahtarı, doğrulama belirteci. Değerleri kullanıcı girer.
+2. Numara paylaşılıyorsa birincil Asist'te olay iletimi; kendi numarasıysa numara ya da WABA düzeyinde yönlendirme.
+3. Kurum bağlantısı: phone_number_id, WABA id, durum Bağlı; ortak numarada "Paylaşımlı numara" açık.
+4. Bildirimler › "Hazır şablonları ekle"; satırların hepsi yeşil olmalı.
+5. Kendi numaranıza KVKK isteği → ONAYLIYORUM → kayıtta onaylı. Olmadıysa önce günlükte imza hatasına bakılır.
+6. Randevu hatırlatması → Geleceğim, Gelemeyeceğim, Ertele ayrı ayrı denenir.
 
 ### Ürüne göre değişenler (aktarmadan önce)
 

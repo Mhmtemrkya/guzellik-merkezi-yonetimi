@@ -453,8 +453,10 @@ Geçiş ve App Secret onay gerektirir (dış sistem ayarı); Meta'dan inceleme/o
      bütün salonlar için Chatwoot'a döner ve BeautyAsist yanıtları göremez.
    - ⚠️ Chatwoot'un "WhatsApp ile bağlan" (embedded signup) akışını KULLANMAYIN. Numara başka bir Meta uygulamasına
      bağlanır ve olayları BeautyAsist'e hiç gelmez.
-3. **BeautyAsist:** Platform › WhatsApp › Bağlantılar › salon → phone_number_id, WABA id, görünen numara, durum Bağlı,
-   şablon adları. Chatwoot için salon başına ayar YOK (tek iletim adresi hepsine yeter).
+3. **BeautyAsist:** Platform › WhatsApp › Bağlantılar › salon → phone_number_id, WABA id (hazır şablonlar için şart), görünen
+   numara, durum Bağlı. Chatwoot için salon başına ayar YOK (tek iletim adresi hepsine yeter).
+   - Şablon adlarını yazmaya gerek yok: salonun Bildirimler › WhatsApp şablonları › **Hazır şablonları ekle** düğmesi boş olanları
+     bağlar. Kırmızı/sarı satır kalırsa sebebi satırda yazar.
 4. **Paylaşımlı numara:** numara aynı zamanda destek hattıysa bağlantıda "Paylaşımlı numara: yalnız BeautyAsist
    mesajlarına verilen yanıtları kaydet" açılır. Salonun kendi numarasında kapalı kalır.
 5. **Deneme:** hatırlatma → EVET → Onaylandı; mesaj Chatwoot'ta da görünür.
@@ -476,7 +478,8 @@ yalnız o numaranın olayları aynı bayt ve imzayla öteki Asist'e de iletilir.
     WhatsApp__EventForwards__0__PhoneNumberId=1483540431508918
 
 - Önce DoctorAsist › Platform › Sistem Ayarları › WhatsApp'a aynı Meta uygulamasının **App Secret**'ı kaydedilir. Yoksa
-  DoctorAsist imzayı doğrulayamaz ve olayı işlemez (yine 200 döner, olay kaybolur).
+  DoctorAsist imzayı doğrulayamaz ve olayı işlemez (yine 200 döner, olay kaybolur). Değer 32 karakterdir; 22 Ara'da yanlış
+  değer (6 karakter) girildiği için ONAYLIYORUM yanıtları düşmedi. Denetim ve sıra: TURETILEN_URUNLERE_AKTARIM.md paket 24.
 - Hedefler ayrı denenir; ulaşılamayan hedef kendi işiyle `whatsapp.chatwoot-relay` kuyruğuna düşer.
 - Kapatmak için iki satır silinir ve servis yeniden başlatılır; kuyruktaki eski işler gönderilmeden kapanır.
 
