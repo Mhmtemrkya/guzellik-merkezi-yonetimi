@@ -1741,7 +1741,7 @@ public sealed class WhatsAppService : IWhatsAppService
             form.Add(new StringContent("whatsapp"), "messaging_product");
             form.Add(new StringContent(attachment.MimeType), "type");
 
-            using var req = new HttpRequestMessage(HttpMethod.Post, $"https://graph.facebook.com/v21.0/{phoneNumberId}/media") { Content = form };
+            using var req = new HttpRequestMessage(HttpMethod.Post, $"{MetaGraphApi.BaseUrl}{phoneNumberId}/media") { Content = form };
             req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
             using var resp = await client.SendAsync(req, ct);
             var raw = await resp.Content.ReadAsStringAsync(ct);
@@ -1766,7 +1766,7 @@ public sealed class WhatsAppService : IWhatsAppService
         try
         {
             var client = _httpFactory.CreateClient("WhatsApp");
-            var url = $"https://graph.facebook.com/v21.0/{phoneNumberId}/messages";
+            var url = $"{MetaGraphApi.BaseUrl}{phoneNumberId}/messages";
 
             // Ek varsa önce medya deposuna yüklenir; id hem serbest belge mesajında hem
             // şablonun belge başlığında kullanılır.

@@ -126,7 +126,7 @@ public sealed class WhatsAppReadyTemplateTests
         Assert.Equal(("randevu_hatirlatma", "kvkk_consent", "bekleme_teklif"), (saved.ReminderTemplateName, saved.KvkkTemplateName, saved.WaitlistOfferTemplateName));
         Assert.Equal(("bekleme_onay", "degerlendirme", "tr"), (saved.WaitlistActivatedTemplateName, saved.RatingTemplateName, saved.TemplateLanguageCode));
         Assert.Null((await ReadAsync(options, other)).ReminderTemplateName);
-        Assert.StartsWith("https://graph.facebook.com/v21.0/1844734790001832/message_templates?", Assert.Single(graph.Urls));
+        Assert.StartsWith("https://graph.facebook.com/v27.0/1844734790001832/message_templates?", Assert.Single(graph.Urls));
         Assert.Equal("Bearer anahtar", graph.Authorization);
 
         var second = await BindAsync(options, tenantId, graph);

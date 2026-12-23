@@ -215,7 +215,7 @@ public sealed class PlatformMessagingService : IPlatformMessagingService
     private async Task<MessagingTestResult> SendViaMetaWhatsAppAsync(string phoneNumberId, string accessToken, string toPhone, string body, CancellationToken ct)
     {
         var client = _httpFactory.CreateClient("WhatsApp");
-        var url = $"https://graph.facebook.com/v21.0/{phoneNumberId}/messages";
+        var url = $"{MetaGraphApi.BaseUrl}{phoneNumberId}/messages";
         // Alıcı "+" ve ülke koduyla (bkz. WhatsAppRecipient): "+"sız numaraya Meta işletmenin
         // ülke kodunu ekler, "0532…" yanlış numaraya dönüşür.
         var to = WhatsAppRecipient.Format(toPhone);

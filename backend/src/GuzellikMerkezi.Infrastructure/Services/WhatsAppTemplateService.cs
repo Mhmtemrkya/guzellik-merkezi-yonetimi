@@ -24,7 +24,7 @@ namespace GuzellikMerkezi.Infrastructure.Services;
 public sealed partial class WhatsAppTemplateService : IWhatsAppTemplateService
 {
     /// <summary>Gönderimle aynı Graph sürümü.</summary>
-    private const string GraphBase = "https://graph.facebook.com/v21.0/";
+    private const string GraphBase = MetaGraphApi.BaseUrl;
     private const int PageSize = 100;
     /// <summary>İstenen alanlar açıkça yazılır: Graph'ın varsayılanı değişirse gövdesiz şablon okunmasın.</summary>
     private const string Fields = "name,language,status,category,components";
