@@ -47,7 +47,6 @@
     "@tanstack/react-table": "^8.21.3",
     "@types/file-saver": "^2.0.7",
     "@types/pdfmake": "^0.3.3",
-    "axios": "^1.16.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
