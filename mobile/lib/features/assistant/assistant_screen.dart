@@ -1,10 +1,10 @@
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/network/device_identity.dart';
 import '../../core/theme/app_theme.dart';
 import 'assistant_api.dart';
 import 'maydi_mascot.dart';
@@ -109,7 +109,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
         message,
         conversationId: _conversationId,
         allowAi: _allowAi,
-        clientMessageId: '${DateTime.now().microsecondsSinceEpoch}-${math.Random().nextInt(1 << 30)}',
+        clientMessageId: DeviceIdentity.newUuid(),
       );
       if (!mounted) return;
       setState(() {

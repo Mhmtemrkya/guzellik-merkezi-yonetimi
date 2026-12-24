@@ -1,3 +1,4 @@
+import 'package:beautyasist_mobile/core/network/device_identity.dart';
 import 'package:beautyasist_mobile/features/assistant/assistant_api.dart';
 import 'package:beautyasist_mobile/features/assistant/maydi_mascot.dart';
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// paneline, mağaza sürümünde kimse satın alma sayfasına yönlendirilmez (App Store 3.1.1).
 void main() {
   tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+  test('message id is a real uuid (the server rejects anything else)', () {
+    final id = DeviceIdentity.newUuid();
+    expect(id, matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
+    expect(DeviceIdentity.newUuid(), isNot(id));
+  });
 
   test('business web routes map to mobile tabs', () {
     expect(mobileRouteFor('/panel/randevular', customer: false), '/appointments');

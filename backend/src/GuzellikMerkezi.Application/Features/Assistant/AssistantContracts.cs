@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using GuzellikMerkezi.Application.Common;
 
 namespace GuzellikMerkezi.Application.Features.Assistant;
@@ -27,7 +28,11 @@ public interface IAssistantService
 /// motoru ve anahtar kelimeyle cevaplar (App Store 5.1.2(i) — üçüncü taraf yapay zekâya veri paylaşımı açık onay ister).</param>
 public sealed record AssistantClientContext(string? Route = null, bool StoreBuild = false, bool English = false, bool AllowAi = true);
 
-public sealed record AssistantSendRequest(Guid? ConversationId, string Message, Guid? ClientMessageId, AssistantClientContext? Context);
+public sealed record AssistantSendRequest(
+    Guid? ConversationId,
+    string Message,
+    [property: JsonConverter(typeof(ClientMessageIdConverter))] Guid? ClientMessageId,
+    AssistantClientContext? Context);
 
 public sealed record AssistantActionDto(string Type, string Label, string? Route);
 

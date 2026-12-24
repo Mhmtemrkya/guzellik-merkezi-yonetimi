@@ -22,14 +22,14 @@ class DeviceIdentity {
     try {
       var value = await _storage.read(key: _idKey);
       if (value == null || value.isEmpty) {
-        value = _generateUuid();
+        value = newUuid();
         await _storage.write(key: _idKey, value: value);
       }
       _cachedId = value;
       return value;
     } catch (_) {
       // Secure storage kullanılamazsa oturum boyunca sabit bellek-içi kimlik.
-      _cachedId ??= _generateUuid();
+      _cachedId ??= newUuid();
       return _cachedId!;
     }
   }
@@ -67,7 +67,8 @@ class DeviceIdentity {
   static String infoHeader() =>
       _cachedInfoHeader ??= base64Encode(utf8.encode(jsonEncode(info())));
 
-  static String _generateUuid() {
+  /// Rastgele UUID (v4). Sunucunun GUID beklediği istemci kimliklerinde de kullanılır.
+  static String newUuid() {
     final random = Random.secure();
     final bytes = List<int>.generate(16, (_) => random.nextInt(256));
     bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
