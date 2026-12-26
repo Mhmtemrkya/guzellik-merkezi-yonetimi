@@ -196,7 +196,7 @@ public sealed class MaydanozCheckoutTests
 
         await using (var db = NewDb(options))
         {
-            var paid = await Connector(db).RecordPaidAsync(reference, new ConnectorCheckoutPaidRequest("chk_c", 25000, "TRY"));
+            var paid = await Connector(db).RecordPaidAsync(reference, new ConnectorCheckoutPaidRequest("chk_c", 30000, "TRY"));
             Assert.True(paid.IsSuccess, paid.IsFailure ? paid.Error.Message : null);
             Assert.Equal("settled", paid.Value!.Status);
             var wallet = await db.TenantMessagingWallets.IgnoreQueryFilters().SingleAsync(w => w.TenantId == tenantId);

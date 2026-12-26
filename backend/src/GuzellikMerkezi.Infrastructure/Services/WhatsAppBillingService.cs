@@ -2,6 +2,7 @@ using GuzellikMerkezi.Application.Abstractions;
 using GuzellikMerkezi.Application.Common;
 using GuzellikMerkezi.Application.Features.Billing;
 using GuzellikMerkezi.Application.Features.WhatsApp;
+using GuzellikMerkezi.Domain.Billing;
 using GuzellikMerkezi.Domain.Entities;
 using GuzellikMerkezi.Domain.Enums;
 using GuzellikMerkezi.Infrastructure.Persistence;
@@ -673,6 +674,7 @@ public sealed class WhatsAppBillingService : IWhatsAppBillingService
     /// ikisi ayrı hesaplasaydı, kartla ödenen tutar ile cüzdana yüklenen kredi birbirinden
     /// kayabilirdi (paket fiyatı değiştiğinde sessizce).
     /// </summary>
+    /// <remarks><c>Price</c> ÖDENECEK tutardır (KDV DAHİL): fiyatlar KDV hariç tutulur, KDV yalnız burada eklenir (<see cref="CreditPricing"/>).</remarks>
     private sealed record TopUpResolution(decimal Price, decimal Grants, string Name, Guid? PackageId, CreditChannel Channel);
 
     private async Task<Result<TopUpResolution>> ResolveTopUpAsync(TopUpRequest request, CancellationToken ct)
@@ -685,7 +687,7 @@ public sealed class WhatsAppBillingService : IWhatsAppBillingService
             // SMS ve WhatsApp kredisi ayrı (18 Kas 2026): istenen kanal paketinkiyle çelişirse yükleme yapılmaz.
             if (request.Channel is { } wanted && wanted != pkg.Channel)
                 return Result<TopUpResolution>.Failure(Error.Validation($"Bu paket {pkg.Channel.Label()} paketi; seçtiğiniz kredi türüyle uyuşmuyor."));
-            return Result<TopUpResolution>.Success(new(pkg.PriceTry, pkg.GrantsCredits, pkg.Name, pkg.Id, pkg.Channel));
+            return Result<TopUpResolution>.Success(new(CreditPricing.WithVat(pkg.PriceTry), pkg.GrantsCredits, pkg.Name, pkg.Id, pkg.Channel));
         }
 
         // PAKET DIŞI MİKTAR: kurum kredi sayısını yazar, fiyatı SUNUCU belirler (kanalın kredi birim fiyatı).
@@ -699,7 +701,7 @@ public sealed class WhatsAppBillingService : IWhatsAppBillingService
             var channel = request.Channel ?? CreditChannel.WhatsApp;
             var billing = await GetOrCreateBillingSettingsAsync(ct);
             var unit = channel == CreditChannel.Sms ? billing.SmsCreditUnitPriceTry : billing.CreditUnitPriceTry;
-            var price = decimal.Round(credits * unit, 2, MidpointRounding.AwayFromZero);
+            var price = CreditPricing.WithVat(CreditPricing.Net(credits, unit));
             return Result<TopUpResolution>.Success(new(price, credits, $"Özel {channel.Label()} ({FormatCredits(credits)})", null, channel));
         }
 
@@ -1618,7 +1620,8 @@ public sealed class WhatsAppBillingService : IWhatsAppBillingService
     {
         var perMessage = p.Channel == CreditChannel.Sms ? smsCreditsPerPart : utilityCost;
         return new(p.Id, p.Name, p.Description, p.PriceTry, p.GrantsCredits, p.DisplayOrder, p.IsActive,
-            perMessage > 0 ? (int)Math.Floor(p.GrantsCredits / perMessage) : 0, p.Channel);
+            perMessage > 0 ? (int)Math.Floor(p.GrantsCredits / perMessage) : 0, p.Channel,
+            PriceWithVatTry: CreditPricing.WithVat(p.PriceTry));
     }
 
     private static WhatsAppPricingRuleDto ToPricingDto(WhatsAppPricingRule r, decimal usdTryRate) =>

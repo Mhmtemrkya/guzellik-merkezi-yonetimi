@@ -93,7 +93,7 @@ public sealed class WhatsAppCreditCheckoutTests
 
         await using (var db = NewDb(options))
         {
-            var done = await NewService(db).CompleteCreditCheckoutAsync(await SimulationTokenAsync(conversationId, 250m));
+            var done = await NewService(db).CompleteCreditCheckoutAsync(await SimulationTokenAsync(conversationId, 300m));
             Assert.True(done.IsSuccess, done.IsFailure ? done.Error.Message : null);
             Assert.True(done.Value!.Succeeded, done.Value.Message);
             Assert.Equal(250m, done.Value.GrantedCredits);
@@ -136,7 +136,7 @@ public sealed class WhatsAppCreditCheckoutTests
         await using (var db = NewDb(options))
         {
             var purchase = await db.WhatsAppCreditPurchases.IgnoreQueryFilters().AsNoTracking().SingleAsync();
-            Assert.Equal(150m, purchase.PriceTry);        // 1.000 × ₺0,15
+            Assert.Equal(180m, purchase.PriceTry);        // 1.000 × ₺0,15 = 150 + %20 KDV
             Assert.Equal(1000m, purchase.GrantsCredits);
         }
 
@@ -159,7 +159,7 @@ public sealed class WhatsAppCreditCheckoutTests
         var options = NewOptions();
         var tenantId = await SeedTenantAsync(options);
         var (_, conversationId) = await StartAsync(options, tenantId, 100m);
-        var token = await SimulationTokenAsync(conversationId, 100m);
+        var token = await SimulationTokenAsync(conversationId, 120m);
 
         await using (var db = NewDb(options))
             Assert.True((await NewService(db).CompleteCreditCheckoutAsync(token)).Value!.Succeeded);
@@ -236,7 +236,7 @@ public sealed class WhatsAppCreditCheckoutTests
 
         await using (var db = NewDb(options))
         {
-            var done = await NewService(db).CompleteCreditCheckoutAsync(await SimulationTokenAsync(conversationId, 300m));
+            var done = await NewService(db).CompleteCreditCheckoutAsync(await SimulationTokenAsync(conversationId, 360m));
             Assert.True(done.IsSuccess);
             Assert.False(done.Value!.Succeeded);
             Assert.Contains("abonelik", done.Value.Message, StringComparison.OrdinalIgnoreCase);
@@ -258,7 +258,7 @@ public sealed class WhatsAppCreditCheckoutTests
         var (_, conversationId) = await StartAsync(options, tenantId, 300m);
 
         await using (var db = NewDb(options))
-            Assert.True((await NewService(db).CompleteCreditCheckoutAsync(await SimulationTokenAsync(conversationId, 300m))).Value!.Succeeded);
+            Assert.True((await NewService(db).CompleteCreditCheckoutAsync(await SimulationTokenAsync(conversationId, 360m))).Value!.Succeeded);
 
         // Aynı sağlayıcı ödemesiyle bir abonelik dönüşü denenir.
         await using (var db = NewDb(options))
@@ -275,7 +275,7 @@ public sealed class WhatsAppCreditCheckoutTests
                 NullLogger<BillingService>.Instance);
 
             // Kontörün tükettiği ödeme kimliğini üretecek anahtar: aynı conversationId.
-            var stolen = await SimulationTokenAsync(conversationId, 300m);
+            var stolen = await SimulationTokenAsync(conversationId, 360m);
             var done = await billing.CompleteCheckoutAsync(stolen);
 
             // Dönüş, abonelik kaydıyla eşleşmediği için zaten kabul edilmemeli; kabul edilse bile
@@ -377,7 +377,7 @@ public sealed class WhatsAppCreditCheckoutTests
         // Müşteri ödemeyi sonradan tamamlıyor → AYNI kayıt çözülebilmeli.
         await using (var db = NewDb(options))
         {
-            var done = await NewService(db).CompleteCreditCheckoutAsync(await SimulationTokenAsync(conversationId, 275m));
+            var done = await NewService(db).CompleteCreditCheckoutAsync(await SimulationTokenAsync(conversationId, 330m));
             Assert.True(done.Value!.Succeeded, done.Value.Message);
         }
 

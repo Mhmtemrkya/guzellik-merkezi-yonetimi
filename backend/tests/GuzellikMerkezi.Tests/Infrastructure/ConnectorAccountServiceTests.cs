@@ -197,8 +197,11 @@ public sealed class ConnectorAccountServiceTests
         _credits.GetWalletAsync(tenant.Id, Arg.Any<CancellationToken>()).Returns(Result<MessagingWalletDto>.Success(wallet));
 
         var credits = (await service.CreditsAsync(tenant.Id, default)).Value!;
-        Assert.Equal((30m, 15L, "WA 500"), (credits.WhatsApp.Available, credits.WhatsApp.UnitPriceKurus, Assert.Single(credits.WhatsApp.Packages).Name));
-        Assert.Equal((1000m, 40L, "SMS 1000", 30000L), (credits.Sms.Available, credits.Sms.UnitPriceKurus, Assert.Single(credits.Sms.Packages).Name, credits.Sms.Packages[0].PriceKurus));
+        // Paket ve birim fiyatlar KDV HARİÇ tutulur (300 ₺, 0,15 ₺, 0,40 ₺); sözleşmeye giden tutar KDV dahildir.
+        Assert.Equal((30m, 18L, "WA 500"), (credits.WhatsApp.Available, credits.WhatsApp.UnitPriceKurus, Assert.Single(credits.WhatsApp.Packages).Name));
+        Assert.Equal((30000L, 36000L, 1500L, 4000L, 20), (credits.WhatsApp.Packages[0].PriceNetKurus, credits.WhatsApp.Packages[0].PriceKurus,
+            credits.WhatsApp.UnitPriceNetE4, credits.Sms!.UnitPriceNetE4, credits.Sms.VatPercent));
+        Assert.Equal((1000m, 48L, "SMS 1000", 36000L), (credits.Sms.Available, credits.Sms.UnitPriceKurus, Assert.Single(credits.Sms.Packages).Name, credits.Sms.Packages[0].PriceKurus));
         Assert.Equal("NotFound", (await service.CreditsAsync(Guid.NewGuid(), default)).Error.Code);
         _credits.GetWalletAsync(tenant.Id, Arg.Any<CancellationToken>()).Returns(Result<MessagingWalletDto>.Failure(Error.Conflict("olmaz")));
         Assert.Equal("Conflict", (await service.CreditsAsync(tenant.Id, default)).Error.Code);

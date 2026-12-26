@@ -18,6 +18,7 @@ import {
 import { useAuth } from '@/components/dashboard/AuthContext'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { adminApi } from '@/lib/apiClient'
+import { customCreditPrice } from '@/lib/creditPrice'
 import type { ApiCreditPackage, ApiCreditPurchase, ApiMessagingWallet, ApiWalletTransaction, CreditChannel } from '@/lib/types'
 
 const money = (n?: number) => `₺${(n ?? 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -97,7 +98,7 @@ export default function WhatsAppWalletCard({ tenantId }: { tenantId?: string }) 
   )
   const customAmount = Math.floor(Number(customCredits) || 0)
   // Ödenecek tutar yalnız GÖSTERİMDİR: sunucu fiyatı kanalın birim fiyatından yeniden hesaplar.
-  const customPrice = customAmount * unitPrice
+  const customPrice = customCreditPrice(customAmount, unitPrice, w?.vatRate)
 
   /** Kredi başı ₺ — en avantajlı paketi işaretlemek için (seçili kanalda). */
   const bestValueId = useMemo(() => {
@@ -320,7 +321,7 @@ export default function WhatsAppWalletCard({ tenantId }: { tenantId?: string }) 
             </div>
             {customAmount > 0 && (
               <div className="mt-1.5 text-[10.5px] text-[#5A4B53]">
-                {credits(customAmount)} {isSms ? 'SMS' : 'WhatsApp'} kredisi = <b>{money(customPrice)}</b> <span className="text-[#74616A]">(kredi başı {money(unitPrice)})</span>
+                {credits(customAmount)} {isSms ? 'SMS' : 'WhatsApp'} kredisi = <b>{money(customPrice)}</b> <span className="text-[#74616A]">KDV dahil (kredi başı {money(unitPrice)} + KDV)</span>
               </div>
             )}
           </div>
@@ -347,9 +348,9 @@ export default function WhatsAppWalletCard({ tenantId }: { tenantId?: string }) 
               )}
               <span className="text-[11.5px] font-semibold text-[#2A2027]">{pkg.name}</span>
               <span className="mt-0.5 text-[18px] font-bold leading-tight text-[#8e3f5b]">{credits(pkg.grantsCredits)} kredi</span>
-              <span className="text-[11px] font-semibold text-[#2A2027]">{money(pkg.priceTry)}</span>
+              <span className="text-[11px] font-semibold text-[#2A2027]">{money(pkg.priceWithVatTry)} <span className="font-normal">KDV dahil</span></span>
               {pkg.grantsCredits > 0 && (
-                <span className="text-[10px] text-[#74616A]">kredi başı {money(pkg.priceTry / pkg.grantsCredits)}</span>
+                <span className="text-[10px] text-[#74616A]">{money(pkg.priceTry)} + KDV · kredi başı {money(pkg.priceTry / pkg.grantsCredits)}</span>
               )}
               {pkg.description && <span className="mt-1 text-[10px] leading-snug text-[#5A4B53]">{pkg.description}</span>}
               <span className="mt-2 inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#8C4460] group-hover:underline">

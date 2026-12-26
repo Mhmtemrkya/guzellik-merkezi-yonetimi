@@ -4,6 +4,7 @@ using GuzellikMerkezi.Application.Common;
 using GuzellikMerkezi.Application.Features.Billing;
 using GuzellikMerkezi.Application.Features.PlatformMessaging;
 using GuzellikMerkezi.Application.Features.WhatsApp;
+using GuzellikMerkezi.Domain.Billing;
 using GuzellikMerkezi.Domain.Entities;
 using GuzellikMerkezi.Domain.Enums;
 using GuzellikMerkezi.Infrastructure.Persistence;
@@ -46,11 +47,17 @@ public sealed record ConnectorAccountDto(
 
 public sealed record ConnectorAccountCheckoutRequest(string? Period, string? ReturnUrl);
 
-/// <summary>Satışta olan kredi paketi (tutar kuruş, KDV dahil).</summary>
-public sealed record ConnectorCreditPackageDto(Guid Id, string Name, string? Description, long PriceKurus, decimal Credits, int EstimatedMessages);
+/// <summary>Satışta olan kredi paketi: <c>PriceKurus</c> ödenecek tutar (KDV dahil), <c>PriceNetKurus</c> KDV hariç fiyat.</summary>
+public sealed record ConnectorCreditPackageDto(Guid Id, string Name, string? Description, long PriceKurus, decimal Credits, int EstimatedMessages,
+    long PriceNetKurus);
 
-/// <summary>Bir kredi kanalının bakiyesi, paket dışı birim fiyatı (kuruş) ve paketleri.</summary>
-public sealed record ConnectorCreditChannelDto(decimal Available, long UnitPriceKurus, IReadOnlyList<ConnectorCreditPackageDto> Packages);
+/// <summary>
+/// Bir kredi kanalının bakiyesi, paket dışı birim fiyatı ve paketleri. <c>UnitPriceKurus</c> KDV dahil ve tam kuruşa yuvarlıdır (yalnız
+/// gösterim). Özel miktarın kesin tutarı <c>UnitPriceNetE4</c> (KDV hariç, 1/10.000 ₺) ve <c>VatPercent</c> ile hesaplanır:
+/// net = yuvarla(adet × UnitPriceNetE4 / 100) kuruş, KDV = yuvarla(net × VatPercent / 100) — <see cref="CreditPricing"/> ile aynı kural.
+/// </summary>
+public sealed record ConnectorCreditChannelDto(
+    decimal Available, long UnitPriceKurus, IReadOnlyList<ConnectorCreditPackageDto> Packages, long UnitPriceNetE4, int VatPercent);
 
 /// <summary>Hesabım'daki mesaj kredisi: WhatsApp ve SMS kredisi AYRI (18 Kas 2026).</summary>
 public sealed record ConnectorAccountCreditsDto(ConnectorCreditChannelDto WhatsApp, ConnectorCreditChannelDto Sms);
@@ -299,10 +306,12 @@ public sealed class ConnectorAccountService(
         if (wallet.IsFailure) return Result<ConnectorAccountCreditsDto>.Failure(wallet.Error);
         var w = wallet.Value!;
         ConnectorCreditChannelDto Channel(CreditChannel channel, decimal available, decimal unitPrice) => new(
-            available, Kurus(unitPrice),
+            available, Kurus(unitPrice * (1m + CreditPricing.VatRate)),
             w.CreditPackages.Where(p => p.IsActive && p.Channel == channel)
-                .Select(p => new ConnectorCreditPackageDto(p.Id, p.Name, p.Description, Kurus(p.PriceTry), p.GrantsCredits, p.EstimatedUtilityMessages))
-                .ToList());
+                .Select(p => new ConnectorCreditPackageDto(p.Id, p.Name, p.Description, Kurus(CreditPricing.WithVat(p.PriceTry)), p.GrantsCredits, p.EstimatedUtilityMessages,
+                    Kurus(CreditPricing.Net(p.PriceTry))))
+                .ToList(),
+            (long)decimal.Round(unitPrice * 10_000m, 0, MidpointRounding.AwayFromZero), CreditPricing.VatPercent);
         return Result<ConnectorAccountCreditsDto>.Success(new ConnectorAccountCreditsDto(
             Channel(CreditChannel.WhatsApp, w.AvailableCredits, w.CreditUnitPriceTry),
             Channel(CreditChannel.Sms, w.SmsAvailableCredits, w.SmsCreditUnitPriceTry)));

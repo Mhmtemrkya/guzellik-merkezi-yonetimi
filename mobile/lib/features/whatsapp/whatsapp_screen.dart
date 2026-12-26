@@ -395,7 +395,7 @@ class _WhatsAppScreenState extends State<WhatsAppScreen> {
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           TextField(controller: controller, keyboardType: TextInputType.number, autofocus: true, decoration: const InputDecoration(labelText: 'Kredi miktarı')),
           const SizedBox(height: 8),
-          Text('Kredi başı ${_money(unit)} — tutar ödeme sayfasında gösterilir.', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+          Text('Kredi başı ${_money(unit)} + KDV — ödenecek toplam ödeme sayfasında gösterilir.', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
@@ -654,7 +654,9 @@ class _WhatsAppScreenState extends State<WhatsAppScreen> {
   }
 
   Widget _packageCard(Map<String, dynamic> pkg) {
-    final price = _money(pkg['priceTry']);
+    // Paket fiyatı KDV hariçtir; ödenecek tutarı (KDV dahil) sunucu gönderir.
+    final payable = pkg['priceWithVatTry'];
+    final price = payable == null ? '${_money(pkg['priceTry'])} + KDV' : '${_money(payable)} KDV dahil';
     final grants = _num(pkg['grantsCredits']);
     final priceNum = _num(pkg['priceTry']);
     final description = valueOf(pkg, const ['description'], fallback: '');
@@ -672,7 +674,7 @@ class _WhatsAppScreenState extends State<WhatsAppScreen> {
                 const SizedBox(height: 2),
                 Text('${_credits(grants)} kredi', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF8C4460))),
                 Text(
-                  grants > 0 ? '$price · kredi başı ${_money(priceNum / grants)}' : price,
+                  grants > 0 ? '$price · kredi başı ${_money(priceNum / grants)} + KDV' : price,
                   style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
                 ),
                 if (description.isNotEmpty) Text(description, style: const TextStyle(fontSize: 11, color: AppColors.muted)),

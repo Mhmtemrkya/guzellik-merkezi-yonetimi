@@ -94,13 +94,18 @@ public sealed class CreditChannelSplitTests
             var billing = NewBilling(db);
             // Paket dışı SMS kredisi SMS birim fiyatıyla (0,40) fiyatlanır.
             var custom = await billing.RequestPurchaseAsync(tenantId, new TopUpRequest(null, 100m, CreditChannel.Sms), null);
-            Assert.Equal((40m, CreditChannel.Sms), (custom.Value!.PriceTry, custom.Value.Channel));
+            // Birim fiyat KDV hariçtir: 100 × 0,40 = 40 + %20 KDV.
+            Assert.Equal((48m, CreditChannel.Sms), (custom.Value!.PriceTry, custom.Value.Channel));
             var legacyCustom = await billing.RequestPurchaseAsync(tenantId, new TopUpRequest(null, 100m), null);
-            Assert.Equal((15m, CreditChannel.WhatsApp), (legacyCustom.Value!.PriceTry, legacyCustom.Value.Channel));
+            Assert.Equal((18m, CreditChannel.WhatsApp), (legacyCustom.Value!.PriceTry, legacyCustom.Value.Channel));
             // Paket başka kanala aitse yükleme yapılmaz.
             Assert.Equal("Validation", (await billing.RequestPurchaseAsync(tenantId, new TopUpRequest(smsPackage, null, CreditChannel.WhatsApp), null)).Error.Code);
 
             var packaged = await billing.RequestPurchaseAsync(tenantId, new TopUpRequest(smsPackage, null), null);
+            Assert.Equal(360m, packaged.Value!.PriceTry);    // 300 + KDV
+            // Düzenleme formu fiyatı KDV hariç okur ve öyle geri yazar: kaydetmek fiyatı şişirmez.
+            var listed = (await billing.GetCreditPackagesAsync(true)).Value!.Single(p => p.Id == smsPackage);
+            Assert.Equal((300m, 360m), (listed.PriceTry, listed.PriceWithVatTry));
             Assert.True((await billing.ApprovePurchaseAsync(packaged.Value!.Id, null)).IsSuccess);
             Assert.True((await billing.AdjustWalletAsync(tenantId, new AdjustWalletRequest(25m, null, CreditChannel.WhatsApp), null)).IsSuccess);
             Assert.True((await billing.AdjustWalletAsync(tenantId, new AdjustWalletRequest(5m, "Hediye"), null)).IsSuccess);

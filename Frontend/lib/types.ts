@@ -1774,8 +1774,10 @@ export interface ApiCreditPackage {
   id: string
   name: string
   description?: string | null
-  /** Ödenen tutar (₺). */
+  /** KDV HARİÇ fiyat (₺); platform bunu düzenler. */
   priceTry: number
+  /** Ödenecek tutar (₺, KDV dahil). */
+  priceWithVatTry: number
   /** Cüzdana eklenen kredi. */
   grantsCredits: number
   displayOrder: number
@@ -1816,8 +1818,10 @@ export interface ApiMessagingWallet {
   smsCreditsPerPart: number
   estimatedUtilityMessages: number
   estimatedSmsMessages: number
-  /** Paket dışı kredi alımında 1 kredinin ₺ fiyatı. */
+  /** Paket dışı kredi alımında 1 kredinin ₺ fiyatı (KDV hariç). */
   creditUnitPriceTry: number
+  /** Kredi fiyatlarına eklenen KDV oranı (0,20). */
+  vatRate: number
   billingEnabled: boolean
   creditPackages: ApiCreditPackage[]
   /** Ödeme maydanozasist.com'da (sağlayıcı Maydanoz): kart ya da havale / EFT orada seçilir. */
@@ -1883,7 +1887,7 @@ export interface ApiWhatsAppBillingSettings {
   defaultMonthlySpendCapCredits?: number | null
   autoApproveTopUps: boolean
   smsCreditsPerPart: number
-  /** WhatsApp kredisinin paket dışı birim fiyatı (₺). */
+  /** WhatsApp kredisinin paket dışı birim fiyatı (₺, KDV hariç). */
   creditUnitPriceTry: number
   /** SMS kredisinin paket dışı birim fiyatı (₺, 18 Kas 2026). */
   smsCreditUnitPriceTry?: number

@@ -6,6 +6,7 @@ import Topbar from '@/components/dashboard/Topbar'
 import ApiStateNotice from '@/components/dashboard/ApiStateNotice'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { platformApi } from '@/lib/apiClient'
+import { creditPriceWithVat } from '@/lib/creditPrice'
 import {
   MessageCircle, PhoneCall, ShieldCheck, Clock3, Check, X, Loader2, Plus, PenLine, Trash2,
   Wallet, Tag, Package, Settings2, Send, AlertTriangle, RefreshCw, Smartphone, FileCheck2, Info, Search,
@@ -449,7 +450,7 @@ function PurchasesTab() {
               <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-sky-200 bg-sky-50/50 px-4 py-3">
                 <div>
                   <div className="text-[12.5px] font-semibold text-[#3f2d36]">{p.tenantName ?? 'Kurum'}</div>
-                  <div className="text-[11px] text-[#6c5661]">{p.packageName} · {credits(p.grantsCredits)} {channelLabel(p.channel)} · {money(p.priceTry)} · {p.provider}</div>
+                  <div className="text-[11px] text-[#6c5661]">{p.packageName} · {credits(p.grantsCredits)} {channelLabel(p.channel)} · {money(p.priceTry)} (KDV dahil) · {p.provider}</div>
                   <div className="text-[10px] text-[#9a7d88]">
                     {new Date(p.createdAtUtc).toLocaleString('tr-TR')}
                     {p.note && <> · {p.note}</>}
@@ -478,7 +479,7 @@ function PurchasesTab() {
               <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-amber-200 bg-amber-50/50 px-4 py-3">
                 <div>
                   <div className="text-[12.5px] font-semibold text-[#3f2d36]">{p.tenantName ?? 'Kurum'}</div>
-                  <div className="text-[11px] text-[#6c5661]">{p.packageName} · ödenecek {money(p.priceTry)} · yüklenecek <b>{credits(p.grantsCredits)} {channelLabel(p.channel)}</b></div>
+                  <div className="text-[11px] text-[#6c5661]">{p.packageName} · ödenecek {money(p.priceTry)} (KDV dahil) · yüklenecek <b>{credits(p.grantsCredits)} {channelLabel(p.channel)}</b></div>
                   <div className="text-[10px] text-[#9a7d88]">{new Date(p.createdAtUtc).toLocaleString('tr-TR')}</div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -506,7 +507,7 @@ function PurchasesTab() {
                 {others.map((p) => (
                   <tr key={p.id} className="border-t border-[#f3e6ec] first:border-t-0">
                     <td className="px-4 py-2.5">{p.tenantName ?? 'Kurum'}</td>
-                    <td className="px-4 py-2.5 text-[#6c5661]">{p.packageName} · {credits(p.grantsCredits)} {channelLabel(p.channel)} · {money(p.priceTry)}</td>
+                    <td className="px-4 py-2.5 text-[#6c5661]">{p.packageName} · {credits(p.grantsCredits)} {channelLabel(p.channel)} · {money(p.priceTry)} (KDV dahil)</td>
                     <td className="px-4 py-2.5"><PurchaseBadge status={p.status} /></td>
                     <td className="px-4 py-2.5 text-right text-[10.5px] text-[#9a7d88]">{new Date(p.createdAtUtc).toLocaleDateString('tr-TR')}</td>
                   </tr>
@@ -675,8 +676,8 @@ function BillingSettingsCard({ settings, onSaved }: { settings: ApiWhatsAppBilli
       <div className="mb-3 flex items-center gap-2 text-[12px] font-semibold text-[#3f2d36]"><Settings2 className="h-4 w-4 text-[#c2436a]" /> Mesaj kredisi ayarları <span className="font-normal text-[#9a7d88]">· WhatsApp ve SMS kredisi ayrı bakiyeler</span></div>
       <div className="grid gap-3 sm:grid-cols-3">
         <NumField label="SMS kredi / parça" value={smsPerPart} onChange={setSmsPerPart} />
-        <NumField label="1 WhatsApp kredisi (₺) — paket dışı" value={unitPrice} onChange={setUnitPrice} />
-        <NumField label="1 SMS kredisi (₺) — paket dışı" value={smsUnitPrice} onChange={setSmsUnitPrice} />
+        <NumField label="1 WhatsApp kredisi (₺ + KDV) — paket dışı" value={unitPrice} onChange={setUnitPrice} />
+        <NumField label="1 SMS kredisi (₺ + KDV) — paket dışı" value={smsUnitPrice} onChange={setSmsUnitPrice} />
         <NumField label="USD/₺ kuru (Meta maliyeti)" value={rate} onChange={setRate} />
         <NumField label="Düşük bakiye eşiği (kredi)" value={lowBalance} onChange={setLowBalance} />
         <NumField label="Varsayılan aylık tavan (kredi)" value={cap} onChange={setCap} placeholder="boş = sınırsız" />
@@ -684,7 +685,7 @@ function BillingSettingsCard({ settings, onSaved }: { settings: ApiWhatsAppBilli
       <p className="mt-2 text-[10.5px] leading-relaxed text-[#9a7d88]">
         SMS Unicode gider: 70 karaktere kadar 1 parça, daha uzunu 67&apos;lik parçalara bölünür; mesajın SMS kredisi = parça × SMS kredi / parça.
         WhatsApp ve SMS kredisi ayrı bakiyelerdir; biri diğerinde harcanmaz. Paket fiyatları paketlerin kendisindedir; birim fiyatlar
-        yalnız kurumun serbest miktarda aldığı kredi içindir. Aylık tavan her kanala ayrı uygulanır.
+        yalnız kurumun serbest miktarda aldığı kredi içindir. Bütün kredi fiyatları KDV hariç girilir, ödemede KDV eklenir. Aylık tavan her kanala ayrı uygulanır.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <MiniToggle label="Faturalama açık" on={billingEnabled} toggle={() => setBillingEnabled((v) => !v)} />
@@ -788,7 +789,7 @@ function PackagesTab() {
               </div>
             </div>
             <div className="mt-2 text-[22px] font-bold text-[#c2436a]">{credits(p.grantsCredits)} kredi</div>
-            <div className="text-[11px] text-[#6c5661]">Fiyat: <b>{money(p.priceTry)}</b>{p.grantsCredits > 0 && <span className="text-[#9a7d88]"> · kredi başı {money(p.priceTry / p.grantsCredits)}</span>}</div>
+            <div className="text-[11px] text-[#6c5661]">Fiyat: <b>{money(p.priceTry)} + KDV</b> <span className="text-[#9a7d88]">(kurum {money(p.priceWithVatTry)} öder)</span>{p.grantsCredits > 0 && <span className="text-[#9a7d88]"> · kredi başı {money(p.priceTry / p.grantsCredits)}</span>}</div>
             <div className="text-[10.5px] text-[#9a7d88]">≈ {p.estimatedUtilityMessages.toLocaleString('tr-TR')} mesaj</div>
             <div className="mt-3 flex gap-2">
               <button type="button" onClick={() => setEditing(p)} className="inline-flex items-center gap-1 rounded-lg border border-[#ecd9e1] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#c2436a] hover:bg-[#fff1f6]"><PenLine className="h-3.5 w-3.5" /> Düzenle</button>
@@ -840,12 +841,12 @@ function PackageModal({ pkg, onClose, onSaved }: { pkg: ApiCreditPackage | null;
         <Field label="Paket adı" value={name} onChange={setName} placeholder="örn. Başlangıç Kredi" />
         <Field label="Açıklama" value={description} onChange={setDescription} placeholder="≈1.000 WhatsApp hatırlatma ya da 500 SMS" />
         <div className="grid grid-cols-3 gap-3">
-          <NumField label="Fiyat (₺)" value={price} onChange={setPrice} />
+          <NumField label="Fiyat (₺, KDV hariç)" value={price} onChange={setPrice} />
           <NumField label="Yüklenen kredi" value={grants} onChange={setGrants} />
           <NumField label="Sıra" value={order} onChange={setOrder} />
         </div>
         {Number(grants) > 0 && Number(price) > 0 && (
-          <p className="text-[10.5px] text-[#9a7d88]">Kredi başı {money(Number(price) / Number(grants))}</p>
+          <p className="text-[10.5px] text-[#9a7d88]">Kurum KDV dahil <b>{money(creditPriceWithVat(Number(price)))}</b> öder · kredi başı {money(Number(price) / Number(grants))} + KDV</p>
         )}
         <MiniToggle label="Aktif (satışta)" on={active} toggle={() => setActive((v) => !v)} />
         {err && <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-700">{err}</div>}

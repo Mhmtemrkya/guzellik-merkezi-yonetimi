@@ -1,3 +1,4 @@
+using GuzellikMerkezi.Domain.Billing;
 using GuzellikMerkezi.Domain.Enums;
 
 namespace GuzellikMerkezi.Application.Features.WhatsApp;
@@ -96,7 +97,9 @@ public sealed record MessagingWalletDto(
     decimal SmsLifetimeSpentCredits = 0m,
     bool SmsIsLowBalance = false,
     decimal SmsMonthlySpentCredits = 0m,
-    decimal SmsCreditUnitPriceTry = 0m);
+    decimal SmsCreditUnitPriceTry = 0m,
+    // Birim fiyatlar KDV HARİÇTİR; özel miktarın tutarı gösterilirken bu oran eklenir (tahsil edilen tutarı sunucu hesaplar).
+    decimal VatRate = CreditPricing.VatRate);
 
 public sealed record CreditPackageDto(
     Guid Id,
@@ -108,7 +111,9 @@ public sealed record CreditPackageDto(
     bool IsActive,
     int EstimatedUtilityMessages,
     // Paketin yüklediği kanal (18 Kas 2026: SMS ve WhatsApp kredisi ayrı).
-    CreditChannel Channel = CreditChannel.WhatsApp);
+    CreditChannel Channel = CreditChannel.WhatsApp,
+    // PriceTry platformun girdiği KDV HARİÇ fiyattır (düzenleme formu onu geri yazar); ödenecek tutar budur.
+    decimal PriceWithVatTry = 0m);
 
 /// <param name="Unit">
 /// Tutarların birimi. 12 Kas 2026 öncesi satırlar ₺ kontördür (<see cref="WalletUnit.Try"/>) ve
