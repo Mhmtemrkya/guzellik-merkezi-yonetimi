@@ -1,8 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { useAuth } from '@/components/dashboard/AuthContext'
+import { isDesktopApp } from '@/components/desktop/DesktopGuard'
 import Topbar from '@/components/dashboard/Topbar'
 import AdminEditDialog from '@/components/dashboard/AdminEditDialog'
 import BranchCreateModal from '@/components/dashboard/BranchCreateModal'
@@ -16,6 +17,9 @@ import KvkkSettingsCard from '@/components/dashboard/KvkkSettingsCard'
 import TenantDeletionCard from '@/components/account/TenantDeletionCard'
 import ConsentTemplatesCard from '@/components/dashboard/ConsentTemplatesCard'
 import { UsageBar } from '@/components/dashboard/UsageBar'
+import TierAllowancePanel from '@/components/dashboard/TierAllowancePanel'
+import { useTierAllowances } from '@/hooks/useTierAllowances'
+import { usageWithTier } from '@/lib/tierUsage'
 import { useBranch } from '@/components/dashboard/BranchContext'
 import { useFeature } from '@/components/dashboard/FeatureContext'
 import { useApiQuery } from '@/hooks/useApiQuery'
@@ -34,6 +38,8 @@ import type {
   ApiAdisyon, ApiAuditLog, ApiBranch, ApiCustomerAccount, ApiAppointment, ApiService, ApiServicePackage,
   ApiStaff, ApiSubscriptionPlan, ApiTenant, ApiTenantUsage, PagedResult, Service, Staff, SubscriptionPlan, Tenant,
 } from '@/lib/types'
+
+const noSubscribe = () => () => {}
 
 interface SettingsBranch {
   id: string
@@ -72,6 +78,12 @@ export default function AyarlarPage() {
   const { selectedInstitutionId, selectedInstitution, refreshBranches, selectedBranchId, setBranch } = useBranch()
   const canMultiBranch = useFeature('multiBranch')
   const tenantId = guidOrUndefined(selectedInstitutionId)
+  const { user } = useAuth()
+  /** Faturalama uçları yalnız kurum sahibine ve platforma açık; öteki roller için istek atılmaz. */
+  const canSeeBilling = user?.role === 'InstitutionOwner' || user?.role === 'PlatformAdmin'
+  const tiers = useTierAllowances(tenantId, canSeeBilling)
+  // navigator yalnız tarayıcıda okunur: sunucu (ve hydration) "masaüstü değil" görür, tarayıcı gerçeğini.
+  const desktopShell = useSyncExternalStore(noSubscribe, isDesktopApp, () => false)
 
   const { data, loading, error, reload } = useApiQuery<AyarlarData>(
     async () => {
@@ -110,7 +122,7 @@ export default function AyarlarPage() {
   const serviceGroups = [...new Set(services.map((s) => s.group).filter(Boolean))]
   const specialties = [...new Set(staff.map((s) => s.dept).filter(Boolean))]
   const defaultBranch = branches.find((b) => b.isDefault) || branches[0]
-  const usage = normalizeTenantUsage(data?.usage)
+  const usage = usageWithTier(normalizeTenantUsage(data?.usage), tiers.customers)
   const currentPlan: SubscriptionPlan | undefined = (data?.plans ?? [])
     .map((p, i) => normalizeSubscriptionPlan(p, i))
     .find((p) => p.id === usage.subscriptionPlanId)
@@ -157,7 +169,6 @@ export default function AyarlarPage() {
   const branchPayload = (values: BranchFormValues): Record<string, unknown> => ({
     name: values.name, city: values.city, isDefault: Boolean(values.isDefault),
   })
-  const { user } = useAuth()
   const isPlatformAdmin = user?.role === 'PlatformAdmin'
 
   interface TenantProfileValues { name?: string; legalName?: string; ownerName?: string; phone?: string; email?: string; domain?: string; taxNumber?: string; taxOffice?: string }
@@ -510,6 +521,10 @@ export default function AyarlarPage() {
             </div>
           </div>
         </motion.section>
+
+        {/* KOTALAR — kayıtlı müşteri ve dijital onam; Paketim'deki kartın aynısı. Mac App Store kabuğunda Ayarlar'a
+            satın alma yüzeyi eklenmez (3.1.1). */}
+        {canSeeBilling && !desktopShell && <TierAllowancePanel tenantId={tenantId} tiers={tiers} />}
 
         {/* ŞUBELER */}
         <motion.section initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: 0.3 }}

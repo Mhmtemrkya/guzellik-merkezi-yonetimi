@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import PaymentBadges, { LegalLinkRow } from '@/components/legal/PaymentBadges'
 // Kurumsal e-posta TEK KAYNAKTAN gelir: adres burada sabit yazılıydı ve `beautyasist.app`
@@ -11,17 +11,19 @@ import Topbar from '@/components/dashboard/Topbar'
 import ApiStateNotice from '@/components/dashboard/ApiStateNotice'
 import AnimatedNumber from '@/components/dashboard/AnimatedNumber'
 import { useBranch } from '@/components/dashboard/BranchContext'
+import TierAllowancePanel from '@/components/dashboard/TierAllowancePanel'
 import { useApiQuery } from '@/hooks/useApiQuery'
+import { useTierAllowances } from '@/hooks/useTierAllowances'
 import { adminApi, ApiClientError } from '@/lib/apiClient'
-import { idempotencyKey, newIdempotencySalt } from '@/lib/idempotency'
 import { formatTL, guidOrUndefined, normalizeSubscriptionPlan, normalizeTenant, normalizeTenantUsage } from '@/lib/apiMappers'
+import { usageWithTier } from '@/lib/tierUsage'
 import { motion, AnimatePresence, type Variants } from 'framer-motion'
 import {
-  AlertCircle, AlertTriangle, Building2, Calendar, CheckCircle2, Crown, CreditCard, FileSignature, Gem, Loader2,
-  Lock, MailPlus, MessageSquare, Sparkles, Star, TrendingUp, Users, UsersRound, type LucideIcon,
+  AlertCircle, AlertTriangle, Building2, Calendar, CheckCircle2, Crown, CreditCard, Gem, Loader2,
+  MailPlus, MessageSquare, Sparkles, Star, TrendingUp, Users, UsersRound, type LucideIcon,
 } from 'lucide-react'
 import type {
-  ApiSubscriptionPlan, ApiTenant, ApiTenantUsage, SubscriptionPlan, SubscriptionQuote, TierAllowance, TierUpgradeResult, UsageMetric,
+  ApiSubscriptionPlan, ApiTenant, ApiTenantUsage, SubscriptionPlan, SubscriptionQuote, UsageMetric,
 } from '@/lib/types'
 
 const cardVariant: Variants = {
@@ -132,30 +134,6 @@ interface PaketData {
   usage: ApiTenantUsage
   tenant: ApiTenant
   billing: BillingSummary | null
-  /** Kayıtlı müşteri hakkı (yetkisiz / uç yoksa null — sayfanın kalanı etkilenmez). */
-  customers: TierAllowance | null
-  /** Dijital onam hakkı (yetkisiz / uç yoksa null — sayfanın kalanı etkilenmez). */
-  consent: TierAllowance | null
-}
-
-type TierKind = 'customers' | 'consent'
-
-/** Kademe kartının boyuta göre dili — para kodu tek, yalnız metin ayrışır. */
-const TIER_TEXT: Record<TierKind, {
-  title: string; icon: LucideIcon; countLabel: string; unit: string; lockedBadge: string; lockedText: string; footnote: string; name: string
-}> = {
-  customers: {
-    title: 'Kayıtlı Müşteri', icon: Users, countLabel: 'kayıtlı müşteri', unit: 'müşteri',
-    lockedBadge: 'Yeni müşteri eklenemiyor',
-    lockedText: 'Ödenmiş müşteri kapasitesi doldu — bu kademenin bedeli ödenmeden yeni müşteri eklenemez; online kayıt da durur.',
-    footnote: 'Silinen müşteri sayaçtan düşer.', name: 'Müşteri kademesi',
-  },
-  consent: {
-    title: 'Dijital Onam Evrakı', icon: FileSignature, countLabel: 'imzalı evrak', unit: 'evrak',
-    lockedBadge: 'Yeni onam imzalatılamıyor',
-    lockedText: 'Ödenmiş onam kapasitesi doldu — bu kademenin bedeli ödenmeden yeni onam imzalatılamaz.',
-    footnote: 'Silinen imzalı evrak da sayılır.', name: 'Onam kademesi',
-  },
 }
 
 export default function PaketPage() {
@@ -185,58 +163,22 @@ export default function PaketPage() {
 
   const { data, loading, error, reload } = useApiQuery<PaketData>(
     async () => {
-      const [plans, usage, tenant, billing, customers, consent] = await Promise.all([
+      const [plans, usage, tenant, billing] = await Promise.all([
         adminApi.subscriptionPlans<ApiSubscriptionPlan>(),
         adminApi.currentTenantUsage<ApiTenantUsage>(tenantId),
         adminApi.currentTenant<ApiTenant>(tenantId),
         // Ödeme altyapısı kapalıysa ya da kullanıcı yetkili değilse bu uç hata döner;
         // paket sayfasının kalanı bundan etkilenmemeli.
         adminApi.billingSummary<BillingSummary>(tenantId).catch(() => null),
-        adminApi.customerAllowance<TierAllowance>(tenantId).catch(() => null),
-        adminApi.consentAllowance<TierAllowance>(tenantId).catch(() => null),
       ])
-      return { plans, usage, tenant, billing, customers, consent }
+      return { plans, usage, tenant, billing }
     },
     [tenantId, refreshKey],
     { initialData: null },
   )
 
   const billing = data?.billing ?? null
-  const tiers: Record<TierKind, TierAllowance | null> = { customers: data?.customers ?? null, consent: data?.consent ?? null }
-
-  // KADEME YÜKSELTME (müşteri / onam) — para yazar: anahtar İÇERİKTEN türer (tuz + boyut + kademe + tutar).
-  // Sonucu bilinmeyen deneme aynı anahtarla tekrarlanır (ikinci ücret / fatura yazılmaz); kesin yanıtta tuz döner.
-  const tierSaltRef = useRef<Record<TierKind, string>>({ customers: newIdempotencySalt(), consent: newIdempotencySalt() })
-  const [tierBusy, setTierBusy] = useState<TierKind | null>(null)
-  const handleTierUpgrade = useCallback(async (kind: TierKind) => {
-    const allowance = kind === 'customers' ? data?.customers : data?.consent
-    if (!allowance?.quote || allowance.nextTierAbove == null) return
-    const text = TIER_TEXT[kind]
-    const total = allowance.quote.total
-    const tier = `${allowance.nextTierAbove.toLocaleString('tr-TR')} üzeri ${text.unit}`
-    const question = allowance.chargeMethod === 'Card'
-      ? `${text.name} (${tier}) açılacak. Bugün ${tlExact(total)} (KDV dahil, dönem sonuna kadar orantılı) kayıtlı kartınızdan${allowance.cardMasked ? ` (${allowance.cardMasked})` : ''} çekilecek. Onaylıyor musunuz?`
-      : `${text.name} (${tier}) için ${tlExact(total)} (KDV dahil) tutarında fatura kesilecek. Kademe, ödeme alındığında açılır. Onaylıyor musunuz?`
-    if (!confirm(question)) return
-    const key = idempotencyKey(tierSaltRef.current[kind], `${kind}-upgrade`, allowance.nextTierAbove, total)
-    setTierBusy(kind); setActionMsg(null); setActionErr(null)
-    try {
-      // Tip argümanı YAZILMAZ: idempotency konvansiyon kapısı çağrıyı düz metinle (ad + açılan parantez) arar.
-      const r = (kind === 'customers'
-        ? await adminApi.purchaseCustomerUpgrade(total, tenantId, key)
-        : await adminApi.purchaseConsentUpgrade(total, tenantId, key)) as TierUpgradeResult | null
-      tierSaltRef.current[kind] = newIdempotencySalt()
-      setActionMsg(r?.message || 'İşlem tamamlandı.')
-      setRefreshKey((k) => k + 1)
-      await reload()
-    } catch (e) {
-      if (e instanceof ApiClientError && e.status > 0 && e.status < 500) tierSaltRef.current[kind] = newIdempotencySalt()
-      setActionErr(e instanceof Error ? e.message : `${text.name} yükseltilemedi.`)
-      setRefreshKey((k) => k + 1)
-    } finally {
-      setTierBusy(null)
-    }
-  }, [data?.customers, data?.consent, tenantId, reload])
+  const tiers = useTierAllowances(tenantId, true)
 
   // MEVCUT PAKETİ ÖDE: tek paket olduğu için kurumlar zaten bu pakette; deneme, askı ya da dönemli
   // abonelikte ödeme bu karttan başlar (Maydanoz'a yönlenir). Elle faturalanan (dönemsiz) kurum
@@ -333,7 +275,7 @@ export default function PaketPage() {
     }
   }, [tenantId, reload])
 
-  const usage = normalizeTenantUsage(data?.usage)
+  const usage = usageWithTier(normalizeTenantUsage(data?.usage), tiers.customers)
   const tenantModel = data?.tenant ? normalizeTenant(data.tenant) : null
   const plans: SubscriptionPlan[] = (data?.plans ?? [])
     .map((p, i) => normalizeSubscriptionPlan(p, i))
@@ -368,12 +310,9 @@ export default function PaketPage() {
         ? `Şube ücreti: ${billedBranches} şube · ${tlExact(usage.planMonthlyPriceTRY * billedBranches)} + KDV / ay`
         : 'KDV hariç · aylık'
 
-  // Müşteri metriği ödenmiş kademe kapasitesiyle (bkz. withTierCapacity) — özet kart, uyarı rozeti ve ızgara AYNI diziden.
-  const metrics = usage.metrics.map((m) => (m.key === 'customers' ? withTierCapacity(m, tiers.customers) : m))
+  // Müşteri metriği ödenmiş kademe kapasitesiyle (bkz. lib/tierUsage) — özet kart, uyarı rozeti ve ızgara AYNI diziden.
+  const { metrics, maxPercent, hasOverflow, hasWarning } = usage
   const topMetric = metrics.reduce<UsageMetric | undefined>((a, b) => (!a || b.percent > a.percent ? b : a), undefined)
-  const maxPercent = Math.max(usage.maxPercent ?? 0, topMetric?.percent ?? 0)
-  const hasOverflow = usage.hasOverflow || metrics.some((m) => m.isOver)
-  const hasWarning = !hasOverflow && (usage.hasWarning || metrics.some((m) => m.isWarning))
 
   // Trial uyarısı
   const trialEndsAt = tenantModel?.trialEndsAt
@@ -640,15 +579,8 @@ export default function PaketPage() {
           </div>
         </motion.section>
 
-        {/* MÜŞTERİ + DİJİTAL ONAM — "sınırı geçen ödemeden kullanamaz": kapasite yalnız ÖDENMİŞ kademeden gelir. */}
-        {(['customers', 'consent'] as const).map((kind) => {
-          const allowance = tiers[kind]
-          if (!allowance || (allowance.capacity == null && allowance.allowed)) return null
-          return (
-            <TierAllowanceCard key={kind} kind={kind} allowance={allowance} busy={tierBusy === kind}
-              onUpgrade={() => void handleTierUpgrade(kind)} />
-          )
-        })}
+        {/* KOTALAR — "sınırı geçen ödemeden kullanamaz": kapasite yalnız ÖDENMİŞ kademeden gelir. */}
+        <TierAllowancePanel tenantId={tenantId} tiers={tiers} onChanged={() => setRefreshKey((k) => k + 1)} />
 
         {/* YÜKSELTME YOLU */}
         <motion.section variants={cardVariant} initial="hidden" animate="visible">
@@ -723,25 +655,6 @@ function StatCard({
   )
 }
 
-/**
- * Müşteri metriğinin sınırı paket alanından (çoğu pakette sınırsız) değil ÖDENMİŞ müşteri kademesinden gelir —
- * "∞" yazan hücre yanında "yeni müşteri eklenemiyor" kartı çelişirdi.
- */
-function withTierCapacity(metric: UsageMetric, allowance: TierAllowance | null): UsageMetric {
-  if (!allowance || allowance.capacity == null) return metric
-  const capacity = allowance.capacity
-  const percent = capacity > 0 ? Math.min(100, Math.round((allowance.count / capacity) * 100)) : 100
-  return {
-    ...metric,
-    used: allowance.count,
-    limit: capacity,
-    percent,
-    isUnlimited: false,
-    isOver: !allowance.allowed,
-    isWarning: allowance.allowed && percent >= 90,
-  }
-}
-
 function UsageCell({ metric, icon: Icon }: { metric: UsageMetric; icon?: LucideIcon }) {
   const { used, limit, percent, isUnlimited, isOver, isWarning, label } = metric
   const tone = isOver ? 'text-rose-700' : isWarning ? 'text-amber-700' : 'text-[#A5556E]'
@@ -757,100 +670,6 @@ function UsageCell({ metric, icon: Icon }: { metric: UsageMetric; icon?: LucideI
       </div>
       <div className="mt-1.5 text-right text-[10px] font-mono text-[#74616A]">{isUnlimited ? 'sınırsız' : `%${percent}`}</div>
     </div>
-  )
-}
-
-/**
- * KADEME KARTI (kayıtlı müşteri / dijital onam) — sayaç / ödenmiş kapasite, kilit durumu ve bir sonraki kademe.
- * Kapasite YALNIZ ödenmiş faturadaki kademeden gelir: fatura yolunda kilit, ödeme alınınca kalkar.
- */
-function TierAllowanceCard({ kind, allowance, busy, onUpgrade }: {
-  kind: TierKind; allowance: TierAllowance; busy: boolean; onUpgrade: () => void
-}) {
-  const text = TIER_TEXT[kind]
-  const Icon = text.icon
-  const capacity = allowance.capacity ?? null
-  const percent = capacity ? Math.min(100, Math.round((allowance.count / capacity) * 100)) : 6
-  const locked = !allowance.allowed
-  const near = !locked && capacity != null && percent >= 90
-  const bar = locked ? 'from-rose-400 to-rose-300' : near ? 'from-amber-400 to-amber-300' : 'from-[#e0617f] to-[#f3a3bf]'
-  const total = allowance.quote?.total ?? 0
-  const canBuy = allowance.canPurchase && total > 0 && allowance.nextTierAbove != null
-  return (
-    <motion.section variants={cardVariant} initial="hidden" animate="visible"
-      className={`rounded-[18px] border bg-white p-5 shadow-[0_22px_54px_-38px_rgba(150,78,104,0.46)] ${locked ? 'border-rose-200' : 'border-[#EAD8DF]'}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-widest text-[#A5556E]/75">
-          <Icon className="h-3.5 w-3.5" /> {text.title}
-        </div>
-        {locked ? (
-          <span className="inline-flex items-center gap-1 rounded-md border border-rose-300/40 bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-700">
-            <Lock className="h-3 w-3" /> {text.lockedBadge}
-          </span>
-        ) : near ? (
-          <span className="inline-flex items-center gap-1 rounded-md border border-amber-300/40 bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-700">
-            <AlertTriangle className="h-3 w-3" /> sınıra yakın
-          </span>
-        ) : null}
-      </div>
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <div>
-          <div className="flex items-baseline gap-2">
-            <span className="font-display text-[30px] leading-none tracking-tight text-[#2A2027] tabular-nums">{allowance.count.toLocaleString('tr-TR')}</span>
-            <span className="text-[13px] text-[#5A4B53]">/ {capacity != null ? capacity.toLocaleString('tr-TR') : '∞'} {text.countLabel}</span>
-          </div>
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#f7e9ee]">
-            <motion.div initial={{ width: 0 }} animate={{ width: `${percent}%` }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-              className={`h-full rounded-full bg-gradient-to-r ${bar}`} />
-          </div>
-          <p className="mt-2 text-[11.5px] leading-relaxed text-[#5A4B53]">
-            {allowance.paidTierAbove != null
-              ? `Ödenmiş kademe: ${allowance.paidTierAbove.toLocaleString('tr-TR')} üzeri ${text.unit}.`
-              : 'Ücretsiz bölüm kullanılıyor.'}{' '}
-            {text.footnote}
-          </p>
-        </div>
-
-        <div className={`rounded-[14px] border p-4 ${locked ? 'border-rose-200 bg-rose-50/60' : 'border-[#EAD8DF] bg-[#fff7fa]'}`}>
-          {locked && <p className="text-[12px] font-semibold text-rose-700">{text.lockedText}</p>}
-          {allowance.nextTierAbove != null && (
-            <p className={`${locked ? 'mt-1.5' : ''} text-[12px] text-[#3E343A]`}>
-              Sonraki kademe: <b>{allowance.nextTierAbove.toLocaleString('tr-TR')} üzeri {text.unit}</b>
-              {allowance.nextTierMonthlyFee != null && <> · {tlExact(allowance.nextTierMonthlyFee)} / ay + KDV</>}
-            </p>
-          )}
-          {allowance.openInvoiceNumber && (
-            <p className="mt-1.5 text-[11.5px] text-amber-700">
-              {allowance.openInvoiceNumber} numaralı fatura ödeme bekliyor; ödeme alındığında kademe açılır.
-            </p>
-          )}
-          {!allowance.canPurchase && allowance.reason && !allowance.openInvoiceNumber && (
-            <p className="mt-1.5 text-[11.5px] text-[#74616A]">{allowance.reason}</p>
-          )}
-          {canBuy && (
-            <>
-              {allowance.quote && (
-                <div className="mt-2 space-y-0.5 text-[11px] text-[#5A4B53]">
-                  {allowance.quote.lines.map((l) => (
-                    <div key={l.code + l.label} className="flex justify-between gap-2"><span className="truncate">{l.label}</span><span className="tabular-nums">{tlExact(l.net)}</span></div>
-                  ))}
-                  <div className="flex justify-between gap-2 text-[#74616A]"><span>KDV (%{Math.round(allowance.quote.vatRate * 100)})</span><span className="tabular-nums">{tlExact(allowance.quote.vat)}</span></div>
-                </div>
-              )}
-              <button type="button" onClick={onUpgrade} disabled={busy}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#A5556E] px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-[#8C4460] disabled:opacity-60">
-                {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                {allowance.chargeMethod === 'Card' ? `${tlExact(total)} öde ve kademeyi aç` : `${tlExact(total)} faturayı onayla`}
-              </button>
-              {allowance.chargeMethod !== 'Card' && (
-                <p className="mt-1.5 text-[10.5px] text-[#74616A]">Fatura kesilir; kademe ödeme alındığında açılır.</p>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-    </motion.section>
   )
 }
 

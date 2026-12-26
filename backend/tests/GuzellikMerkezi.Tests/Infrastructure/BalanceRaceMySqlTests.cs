@@ -248,17 +248,21 @@ public sealed class BalanceRaceMySqlTests
                 new NoopAuditLogger(), new TestCurrentUser(UserRole.InstitutionOwner));
 
         string conversationId;
+        decimal charged;
         await using (var db = database.NewContext())
         {
             var started = await NewBilling(db).StartCreditCheckoutAsync(
                 seed.TenantId, new TopUpRequest(null, 400m), "https://panel.test/api/payments/credit-callback", null);
             Assert.True(started.IsSuccess, started.IsFailure ? started.Error.Message : null);
-            conversationId = (await db.WhatsAppCreditPurchases.IgnoreQueryFilters().AsNoTracking().SingleAsync()).ConversationId!;
+            var purchase = await db.WhatsAppCreditPurchases.IgnoreQueryFilters().AsNoTracking().SingleAsync();
+            conversationId = purchase.ConversationId!;
+            charged = purchase.PriceTry;
+            Assert.Equal(480m, charged);   // 400 kredi × 1 ₺ + %20 KDV; sağlayıcı da bu tutarı çeker
         }
 
         var gateway = new SimulationPaymentGateway(PaymentTestDoubles.SigningSecret);
         var init = await gateway.InitCheckoutAsync(new CheckoutInitRequest(
-            conversationId, 400m, "test", "buyer", "Ad", "Soyad", "a@b.c", "0555", "1", "Adres", "İstanbul",
+            conversationId, charged, "test", "buyer", "Ad", "Soyad", "a@b.c", "0555", "1", "Adres", "İstanbul",
             "127.0.0.1", "https://panel.test/api/payments/credit-callback"));
         var token = init.Value!.CheckoutToken;
 
@@ -312,13 +316,16 @@ public sealed class BalanceRaceMySqlTests
 
         // Kontör tarafı: kartla checkout açılır.
         string creditConversation;
+        decimal charged;
         await using (var db = database.NewContext())
         {
             var billing = new WhatsAppBillingService(db, NullLogger<WhatsAppBillingService>.Instance,
                 new PaymentTestDoubles.SimulationResolver(), new NoopAuditLogger(), new TestCurrentUser(UserRole.InstitutionOwner));
             Assert.True((await billing.StartCreditCheckoutAsync(
                 seed.TenantId, new TopUpRequest(null, 500m), "https://panel.test/api/payments/credit-callback", null)).IsSuccess);
-            creditConversation = (await db.WhatsAppCreditPurchases.IgnoreQueryFilters().AsNoTracking().SingleAsync()).ConversationId!;
+            var purchase = await db.WhatsAppCreditPurchases.IgnoreQueryFilters().AsNoTracking().SingleAsync();
+            creditConversation = purchase.ConversationId!;
+            charged = purchase.PriceTry;   // iki defter de AYNI tutarı bekler; yoksa biri yarışmadan elenirdi
         }
 
         // Abonelik tarafı: AYNI conversationId ile bekleyen bir tahsilat kaydı kurulur; simülasyon
@@ -327,13 +334,13 @@ public sealed class BalanceRaceMySqlTests
         {
             var planId = (await db.SubscriptionPlans.AsNoTracking().FirstAsync()).Id;
             db.SubscriptionPayments.Add(new SubscriptionPayment(
-                seed.TenantId, planId, BillingPeriod.Monthly, 500m, "Simulation", creditConversation, 1));
+                seed.TenantId, planId, BillingPeriod.Monthly, charged, "Simulation", creditConversation, 1));
             await db.SaveChangesAsync();
         }
 
         var gateway = new SimulationPaymentGateway(PaymentTestDoubles.SigningSecret);
         var init = await gateway.InitCheckoutAsync(new CheckoutInitRequest(
-            creditConversation, 500m, "test", "buyer", "Ad", "Soyad", "a@b.c", "0555", "1", "Adres", "İstanbul",
+            creditConversation, charged, "test", "buyer", "Ad", "Soyad", "a@b.c", "0555", "1", "Adres", "İstanbul",
             "127.0.0.1", "https://panel.test/api/payments/credit-callback"));
         var token = init.Value!.CheckoutToken;
 
