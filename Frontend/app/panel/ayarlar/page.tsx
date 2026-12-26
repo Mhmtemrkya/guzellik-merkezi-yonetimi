@@ -524,7 +524,7 @@ export default function AyarlarPage() {
 
         {/* KOTALAR — kayıtlı müşteri ve dijital onam; Paketim'deki kartın aynısı. Mac App Store kabuğunda Ayarlar'a
             satın alma yüzeyi eklenmez (3.1.1). */}
-        {canSeeBilling && !desktopShell && <TierAllowancePanel tenantId={tenantId} tiers={tiers} />}
+        {canSeeBilling && !desktopShell && <TierAllowancePanel tenantId={tenantId} tiers={tiers} payHref="/panel/paket" />}
 
         {/* ŞUBELER */}
         <motion.section initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: 0.3 }}

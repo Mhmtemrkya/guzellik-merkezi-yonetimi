@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import Link from 'next/link'
 import { motion, type Variants } from 'framer-motion'
 import { AlertTriangle, FileSignature, Loader2, Lock, Users, type LucideIcon } from 'lucide-react'
 import type { useTierAllowances } from '@/hooks/useTierAllowances'
@@ -43,12 +44,14 @@ const cardVariant: Variants = {
 /** Kuruşlu tutar — orantılı ücret küsuratlıdır; yuvarlamak onaylanan tutarı yanlış gösterirdi. */
 const tlExact = (n: number) => `₺${Number(n ?? 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
-export default function TierAllowancePanel({ tenantId, tiers, onChanged }: {
+export default function TierAllowancePanel({ tenantId, tiers, onChanged, payHref }: {
   tenantId?: string
   /** `useTierAllowances` sonucu; sayfadaki kullanım çubuğu da aynı veriyi kullanır. */
   tiers: ReturnType<typeof useTierAllowances>
   /** Kademe isteği sunucuya ulaştı (fatura kesilmiş olabilir): açık fatura listesi tazelensin. */
   onChanged?: () => void
+  /** Açık faturanın ödendiği sayfa; kart o sayfanın dışında çizildiğinde verilir. */
+  payHref?: string
 }) {
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -113,7 +116,7 @@ export default function TierAllowancePanel({ tenantId, tiers, onChanged }: {
         </p>
       )}
       {cards.map(({ kind, allowance }) => (
-        <TierAllowanceCard key={kind} kind={kind} allowance={allowance} busy={busy === kind} onUpgrade={() => void upgrade(kind)} />
+        <TierAllowanceCard key={kind} kind={kind} allowance={allowance} busy={busy === kind} payHref={payHref} onUpgrade={() => void upgrade(kind)} />
       ))}
     </section>
   )
@@ -123,8 +126,8 @@ export default function TierAllowancePanel({ tenantId, tiers, onChanged }: {
  * KADEME KARTI (kayıtlı müşteri / dijital onam) — sayaç / ödenmiş kapasite, kilit durumu ve bir sonraki kademe.
  * Kapasite YALNIZ ödenmiş faturadaki kademeden gelir: fatura yolunda kilit, ödeme alınınca kalkar.
  */
-function TierAllowanceCard({ kind, allowance, busy, onUpgrade }: {
-  kind: TierKind; allowance: TierAllowance; busy: boolean; onUpgrade: () => void
+function TierAllowanceCard({ kind, allowance, busy, payHref, onUpgrade }: {
+  kind: TierKind; allowance: TierAllowance; busy: boolean; payHref?: string; onUpgrade: () => void
 }) {
   const text = TIER_TEXT[kind]
   const Icon = text.icon
@@ -182,6 +185,7 @@ function TierAllowanceCard({ kind, allowance, busy, onUpgrade }: {
           {allowance.openInvoiceNumber && (
             <p className="mt-1.5 text-[11.5px] text-amber-700">
               {allowance.openInvoiceNumber} numaralı fatura ödeme bekliyor; ödeme alındığında kademe açılır.
+              {payHref && <> <Link href={payHref} className="font-semibold text-[#A5556E] underline underline-offset-2">Paketim&apos;den ödeyin</Link></>}
             </p>
           )}
           {!allowance.canPurchase && allowance.reason && !allowance.openInvoiceNumber && (

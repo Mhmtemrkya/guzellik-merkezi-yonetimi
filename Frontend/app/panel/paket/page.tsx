@@ -179,6 +179,7 @@ export default function PaketPage() {
 
   const billing = data?.billing ?? null
   const tiers = useTierAllowances(tenantId, true)
+  const refreshTiers = tiers.refresh
 
   // MEVCUT PAKETİ ÖDE: tek paket olduğu için kurumlar zaten bu pakette; deneme, askı ya da dönemli
   // abonelikte ödeme bu karttan başlar (Maydanoz'a yönlenir). Elle faturalanan (dönemsiz) kurum
@@ -232,13 +233,14 @@ export default function PaketPage() {
       await adminApi.upgradeTenantPlan(plan.id, tenantId, upgradePeriod)
       setActionMsg(`Paket başarıyla "${plan.name}" (${periodText}) olarak değiştirildi.`)
       setRefreshKey((k) => k + 1)
-      await reload()
+      // Kota kartı ödeme yöntemini (kayıtlı kart / fatura) ve kademeyi gösterir: paket ya da kart değişince o da tazelenir.
+      await Promise.all([reload(), refreshTiers()])
     } catch (e) {
       setActionErr(e instanceof Error ? e.message : 'Paket değiştirilirken hata oluştu.')
     } finally {
       setBusyPlanId(null)
     }
-  }, [tenantId, reload, upgradePeriod, data?.usage, billing])
+  }, [tenantId, reload, refreshTiers, upgradePeriod, data?.usage, billing])
 
   // AÇIK FATURAYI ÖDE: ödeme Maydanoz'da alınır; fatura ödendi bildirimiyle kapanır, bekleyen şube /
   // kademe o anda açılır. Dönüşte bu sayfa ?payment=… ile açılır.
@@ -267,13 +269,14 @@ export default function PaketPage() {
       await adminApi.removeBillingCard(tenantId)
       setActionMsg('Kayıtlı kart kaldırıldı; otomatik yenileme durdu.')
       setRefreshKey((k) => k + 1)
-      await reload()
+      // Kota kartı ödeme yöntemini (kayıtlı kart / fatura) ve kademeyi gösterir: paket ya da kart değişince o da tazelenir.
+      await Promise.all([reload(), refreshTiers()])
     } catch (e) {
       setActionErr(e instanceof Error ? e.message : 'Kart kaldırılamadı.')
     } finally {
       setCardBusy(false)
     }
-  }, [tenantId, reload])
+  }, [tenantId, reload, refreshTiers])
 
   const usage = usageWithTier(normalizeTenantUsage(data?.usage), tiers.customers)
   const tenantModel = data?.tenant ? normalizeTenant(data.tenant) : null
